@@ -28,6 +28,7 @@ test = [
     "pytest-sugar>=1.1.1",
     "pytest-asyncio>=1.4.1",
     "pytest-clarity>=1.0.1",
+    "pytest-rich>=0.3.0",
 ]
 
 [tool.pyright]
