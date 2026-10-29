@@ -121,8 +121,6 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "loguru" },
     { name = "pydantic" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-clarity" },
     { name = "sqlalchemy" },
     { name = "sqlglot" },
 ]
@@ -140,6 +138,8 @@ dev = [
 ]
 test = [
     { name = "hypothesis" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-clarity" },
     { name = "pytest-sugar" },
 ]
 
@@ -150,8 +150,6 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.162.0" },
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "pydantic", specifier = ">=2.14.1" },
-    { name = "pytest-asyncio", specifier = ">=1.4.1" },
-    { name = "pytest-clarity", specifier = ">=1.0.1" },
     { name = "sqlalchemy", specifier = ">=2.1.6" },
     { name = "sqlglot", specifier = ">=30.24.0" },
 ]
@@ -169,6 +167,8 @@ dev = [
 ]
 test = [
     { name = "hypothesis", specifier = ">=6.170.13" },
+    { name = "pytest-asyncio", specifier = ">=1.4.1" },
+    { name = "pytest-clarity", specifier = ">=1.0.1" },
     { name = "pytest-sugar", specifier = ">=1.1.1" },
 ]
 
