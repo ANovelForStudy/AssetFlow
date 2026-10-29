@@ -23,6 +23,7 @@ dev = [
     "vulture>=2.16",
 ]
 test = [
+    "hypothesis>=6.170.13",
     "pytest-sugar>=1.1.1",
 ]
 
