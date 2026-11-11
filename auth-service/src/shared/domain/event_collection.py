@@ -9,7 +9,7 @@ from src.shared.domain.event import Event
     eq=False,
     frozen=True,
 )
-class EventCollection:
+class EventsCollection:
     events: deque[Event]
 
     def add_event(self, event: Event) -> None:

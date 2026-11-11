@@ -2,6 +2,7 @@ from collections.abc import Hashable
 from dataclasses import dataclass
 
 from src.shared.domain.entity import Entity
+from src.shared.domain.event_collection import EventsCollection
 
 
 @dataclass(
