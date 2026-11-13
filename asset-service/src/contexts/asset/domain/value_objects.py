@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import NewType
+from typing import NewType, override
 from uuid import UUID
 
 from src.contexts.asset.domain.errors import InvalidAssetFieldError
@@ -22,6 +22,7 @@ class OriginalFilename(ValueObject):
 
     value: str
 
+    @override
     def _validate(self) -> None:
         normalized_value = self.value.strip()
         if not normalized_value or len(normalized_value) > MAX_FILENAME_LENGTH:
@@ -39,6 +40,7 @@ class MimeType(ValueObject):
 
     value: str
 
+    @override
     def _validate(self) -> None:
         normalized_value = self.value.strip().lower()
         if "/" not in normalized_value or normalized_value.count("/") != 1:
@@ -58,6 +60,7 @@ class AssetSize(ValueObject):
 
     value: int
 
+    @override
     def _validate(self) -> None:
         if not 0 < self.value <= MAX_ASSET_SIZE_BYTES:
             message = f"Asset size must be between 1 and {MAX_ASSET_SIZE_BYTES} bytes"
@@ -70,6 +73,7 @@ class ObjectKey(ValueObject):
 
     value: str
 
+    @override
     def _validate(self) -> None:
         normalized_value = self.value.strip()
         if (

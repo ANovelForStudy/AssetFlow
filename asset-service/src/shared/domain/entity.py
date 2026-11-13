@@ -3,6 +3,7 @@
 from collections.abc import Hashable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import override
 
 from src.shared.domain.error import DomainError, InconsistentTimeError
 
@@ -21,6 +22,7 @@ class Entity[EntityId: Hashable]:
             message = "Entity updated_at cannot be earlier than created_at"
             raise InconsistentTimeError(message)
 
+    @override
     def __setattr__(self, name: str, value: object) -> None:
         """Prevent accidental mutation of an established entity identifier."""
         if name == "id" and hasattr(self, "id"):
@@ -35,12 +37,14 @@ class Entity[EntityId: Hashable]:
             raise InconsistentTimeError(message)
         self.updated_at = new_updated_at
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Compare entities by identity when they have the same concrete type."""
-        if type(self) is not type(other):
+        if not isinstance(other, Entity) or type(self) is not type(other):
             return NotImplemented
         return self.id == other.id
 
+    @override
     def __hash__(self) -> int:
         """Make entities usable in sets and mappings by identity."""
         return hash(self.id)
