@@ -1,0 +1,22 @@
+fix = true
+preview = true
+line-length = 90
+target-version = "py313"
+include = ["src/**/*.py", "tests/**/*.py", "pyproject.toml"]
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "COM812", "CPY001", "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107",
+    "DOC201", "DOC202", "DOC402", "DOC501", "DOC502", "EM101", "EM102", "PLR6301", "T201", "TRY003",
+]
+
+[lint.per-file-ignores]
+"tests/**/*.py" = ["INP001", "S101", "PLR2004"]
+
+[lint.isort]
+case-sensitive = true
+force-wrap-aliases = true
+
+[lint.pydocstyle]
+convention = "google"

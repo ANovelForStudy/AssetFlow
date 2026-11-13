@@ -1,0 +1,8 @@
+.git
+.venv
+__pycache__
+*.py[codz]
+tests
+.env
+.mypy_cache
+.ruff_cache

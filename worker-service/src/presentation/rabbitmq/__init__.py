@@ -1,0 +1,1 @@
+"""RabbitMQ message-consumer entrypoints."""
