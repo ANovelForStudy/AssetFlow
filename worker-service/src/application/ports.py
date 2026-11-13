@@ -1,0 +1,35 @@
+"""External capabilities required by the processing use case."""
+
+from typing import Protocol
+
+
+class ObjectStorage(Protocol):
+    """Read original objects and persist deterministic processing outputs."""
+
+    def download(self, key: str) -> bytes:
+        """Read an original object."""
+        ...
+
+    def upload(self, *, key: str, data: bytes, content_type: str) -> None:
+        """Persist a generated object."""
+        ...
+
+
+class PreviewGenerator(Protocol):
+    """Produce a bounded preview from an original image."""
+
+    def create_thumbnail(self, source: bytes) -> bytes:
+        """Return a WebP thumbnail."""
+        ...
+
+
+class ProcessingResults(Protocol):
+    """Report processing outcomes to the asset owner service."""
+
+    def mark_ready(self, *, asset_id: str, preview_object_key: str) -> None:
+        """Record a successful result idempotently."""
+        ...
+
+    def mark_failed(self, *, asset_id: str, processing_error: str) -> None:
+        """Record a terminal processing failure idempotently."""
+        ...

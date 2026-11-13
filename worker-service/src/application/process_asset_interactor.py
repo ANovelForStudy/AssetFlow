@@ -2,9 +2,7 @@
 
 from src.application.dto import ProcessAssetMessage
 from src.application.errors import UnsupportedAssetError
-from src.infrastructure.asset_service_client import AssetServiceClient
-from src.infrastructure.image_preview_generator import ImagePreviewGenerator
-from src.infrastructure.object_storage import ObjectStorage
+from src.application.ports import ObjectStorage, PreviewGenerator, ProcessingResults
 
 
 class ProcessAssetInteractor:
@@ -13,8 +11,8 @@ class ProcessAssetInteractor:
     def __init__(
         self,
         storage: ObjectStorage,
-        preview_generator: ImagePreviewGenerator,
-        asset_service_client: AssetServiceClient,
+        preview_generator: PreviewGenerator,
+        asset_service_client: ProcessingResults,
     ) -> None:
         self._storage = storage
         self._preview_generator = preview_generator

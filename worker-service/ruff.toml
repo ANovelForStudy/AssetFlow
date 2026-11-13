@@ -1,4 +1,4 @@
-fix = true
+fix = false
 preview = true
 line-length = 90
 target-version = "py313"
@@ -20,3 +20,4 @@ force-wrap-aliases = true
 
 [lint.pydocstyle]
 convention = "google"
+

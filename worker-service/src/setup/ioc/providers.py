@@ -1,9 +1,9 @@
-"""Dishka composition root for Celery task execution."""
+"""Dishka composition root for RabbitMQ task execution."""
 
 import boto3
-from botocore.client import BaseClient
 from botocore.config import Config
 from dishka import Provider, Scope, provide
+from mypy_boto3_s3 import S3Client
 
 from src.application.process_asset_interactor import ProcessAssetInteractor
 from src.infrastructure.asset_service_client import AssetServiceClient
@@ -21,7 +21,7 @@ class WorkerProvider(Provider):
         return Settings.from_environment()
 
     @provide(scope=Scope.APP)
-    def s3_client(self, settings: Settings) -> BaseClient:
+    def s3_client(self, settings: Settings) -> S3Client:
         """Build a path-addressed S3 client for local or production storage."""
         return boto3.client(
             "s3",
@@ -33,7 +33,7 @@ class WorkerProvider(Provider):
         )
 
     @provide(scope=Scope.APP)
-    def storage(self, client: BaseClient, settings: Settings) -> ObjectStorage:
+    def storage(self, client: S3Client, settings: Settings) -> ObjectStorage:
         """Bind object-storage use to the configured bucket."""
         return ObjectStorage(client, settings.s3_bucket)
 

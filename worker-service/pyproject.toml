@@ -2,4 +2,24 @@
 name = "worker-service"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "aio-pika>=10.2.3",
+    "boto3>=1.42.0",
+    "dishka>=1.10.1",
+    "httpx>=0.28.1",
+    "msgspec>=0.20.0",
+    "mypy-boto3-s3>=1.44.0",
+    "pillow>=12.1.0",
+]
+
+[dependency-groups]
+dev = ["mypy>=2.4.0", "ruff>=0.17.2", "ty>=0.0.91", "pytest>=9.1.1", "pytest-asyncio>=1.4.1", "boto3-stubs[s3]>=1.42.0"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ty.rules]
+all = "error"
