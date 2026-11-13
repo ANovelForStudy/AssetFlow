@@ -1,0 +1,1 @@
+"""Asset catalogue HTTP endpoints."""

@@ -1,0 +1,1 @@
+"""Asset management bounded context."""

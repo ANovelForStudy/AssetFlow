@@ -1,0 +1,39 @@
+fix = true
+preview = true
+
+line-length = 90
+indent-width = 4
+target-version = "py313"
+
+include = ["src/**/*.py", "tests/**/*.py", "pyproject.toml"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = false
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # Formatter handles trailing commas.
+    "CPY001", # The project has not adopted a repository-wide copyright header yet.
+    "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107",
+    "DOC201", "DOC202", "DOC402", "DOC501", "DOC502",
+    "EM101", "EM102", # Domain errors intentionally carry explicit messages.
+    "PLC2801", # Frozen value objects normalise their values during construction.
+    "PLR6301", # Framework controller and provider methods require ``self``.
+    "T201", # The temporary CLI version command deliberately writes to stdout.
+    "TRY003", # Domain error messages are clearer at the violated invariant.
+]
+
+[lint.per-file-ignores]
+"tests/**/*.py" = ["INP001", "S101", "PLR2004"]
+"src/setup/ioc/providers.py" = ["ASYNC119"]
+
+[lint.isort]
+case-sensitive = true
+combine-as-imports = true
+force-wrap-aliases = true
+
+[lint.pydocstyle]
+convention = "google"

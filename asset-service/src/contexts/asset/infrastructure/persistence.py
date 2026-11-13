@@ -1,0 +1,122 @@
+"""SQLAlchemy implementation of the asset repository port."""
+
+from collections.abc import Sequence
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import DateTime, Integer, String, Uuid, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from src.contexts.asset.domain.entities import Asset
+from src.contexts.asset.domain.value_objects import (
+    AssetId,
+    AssetSize,
+    AssetStatus,
+    MimeType,
+    ObjectKey,
+    OriginalFilename,
+    OwnerId,
+)
+
+
+class Base(DeclarativeBase):
+    """Metadata root used by Alembic and SQLAlchemy models."""
+
+
+class AssetModel(Base):
+    """Persistence representation of an asset aggregate."""
+
+    __tablename__ = "assets"
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), index=True)
+    original_filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(255))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    object_key: Mapped[str] = mapped_column(String(1024), unique=True)
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    preview_object_key: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    processing_error: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SQLAlchemyAssetRepository:
+    """Store and restore aggregates using one request-scoped SQLAlchemy session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, asset: Asset) -> None:
+        """Persist one new asset and commit the request transaction."""
+        self._session.add(self._to_model(asset))
+        await self._session.commit()
+
+    async def get(self, asset_id: AssetId) -> Asset | None:
+        """Find one asset and map it back to the domain aggregate."""
+        model = await self._session.get(AssetModel, asset_id)
+        return self._to_domain(model) if model is not None else None
+
+    async def update(self, asset: Asset) -> None:
+        """Persist a changed aggregate and commit its transaction."""
+        await self._session.merge(self._to_model(asset))
+        await self._session.commit()
+
+    async def list_by_owner(
+        self,
+        owner_id: OwnerId,
+        *,
+        limit: int,
+        offset: int,
+    ) -> Sequence[Asset]:
+        """Return a stable page of one owner's most recently created assets."""
+        statement = (
+            select(AssetModel)
+            .where(AssetModel.owner_id == owner_id)
+            .order_by(AssetModel.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        result = await self._session.scalars(statement)
+        return tuple(self._to_domain(model) for model in result)
+
+    @staticmethod
+    def _to_model(asset: Asset) -> AssetModel:
+        return AssetModel(
+            id=asset.id,
+            owner_id=asset.owner_id,
+            original_filename=asset.original_filename.value,
+            content_type=asset.content_type.value,
+            size_bytes=asset.size.value,
+            object_key=asset.object_key.value,
+            status=asset.status.value,
+            preview_object_key=(
+                asset.preview_object_key.value
+                if asset.preview_object_key is not None
+                else None
+            ),
+            processing_error=asset.processing_error,
+            created_at=asset.created_at,
+            updated_at=asset.updated_at,
+        )
+
+    @staticmethod
+    def _to_domain(model: AssetModel) -> Asset:
+        return Asset(
+            id=AssetId(model.id),
+            owner_id=OwnerId(model.owner_id),
+            original_filename=OriginalFilename(model.original_filename),
+            content_type=MimeType(model.content_type),
+            size=AssetSize(model.size_bytes),
+            object_key=ObjectKey(model.object_key),
+            status=AssetStatus(model.status),
+            preview_object_key=(
+                ObjectKey(model.preview_object_key)
+                if model.preview_object_key is not None
+                else None
+            ),
+            processing_error=model.processing_error,
+            created_at=model.created_at,
+            updated_at=model.updated_at,
+        )

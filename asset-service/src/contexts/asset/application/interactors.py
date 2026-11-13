@@ -1,0 +1,146 @@
+"""Application workflows for registering and reading assets."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from uuid import UUID
+
+from src.contexts.asset.application.contracts import (
+    AssetRepository,
+    ProcessingTaskPublisher,
+)
+from src.contexts.asset.application.errors import AssetNotFoundError
+from src.contexts.asset.domain.entities import Asset
+from src.contexts.asset.domain.value_objects import (
+    AssetId,
+    AssetSize,
+    MimeType,
+    ObjectKey,
+    OriginalFilename,
+    OwnerId,
+)
+
+MAX_PAGE_SIZE = 100
+
+
+@dataclass(frozen=True, slots=True)
+class RegisterAssetCommand:
+    """Input required after an original object has been saved to binary storage."""
+
+    owner_id: UUID
+    original_filename: str
+    content_type: str
+    size_bytes: int
+    object_key: str
+
+
+@dataclass(frozen=True, slots=True)
+class ListOwnerAssetsQuery:
+    """Pagination input for an owner's asset catalogue."""
+
+    owner_id: UUID
+    limit: int = 50
+    offset: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class RecordProcessingResultCommand:
+    """Result sent by the worker after processing one asset."""
+
+    asset_id: UUID
+    status: str
+    preview_object_key: str | None = None
+    processing_error: str | None = None
+
+
+class RegisterAssetInteractor:
+    """Register metadata for an object that was successfully uploaded."""
+
+    def __init__(
+        self,
+        repository: AssetRepository,
+        task_publisher: ProcessingTaskPublisher,
+    ) -> None:
+        self._repository = repository
+        self._task_publisher = task_publisher
+
+    async def execute(self, command: RegisterAssetCommand) -> Asset:
+        """Build and persist the initial asset aggregate."""
+        asset = Asset.register(
+            owner_id=OwnerId(command.owner_id),
+            original_filename=OriginalFilename(command.original_filename),
+            content_type=MimeType(command.content_type),
+            size=AssetSize(command.size_bytes),
+            object_key=ObjectKey(command.object_key),
+        )
+        asset.start_processing()
+        await self._repository.add(asset)
+        await self._task_publisher.publish(
+            asset_id=asset.id,
+            object_key=asset.object_key.value,
+            content_type=asset.content_type.value,
+        )
+        return asset
+
+
+class GetAssetInteractor:
+    """Load an asset by its public identifier."""
+
+    def __init__(self, repository: AssetRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, asset_id: UUID) -> Asset:
+        """Return the asset or make the absence explicit to the caller."""
+        asset = await self._repository.get(AssetId(asset_id))
+        if asset is None:
+            raise AssetNotFoundError(f"Asset {asset_id} was not found")
+        return asset
+
+
+class ListOwnerAssetsInteractor:
+    """Return one validated page of an owner's asset catalogue."""
+
+    def __init__(self, repository: AssetRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, query: ListOwnerAssetsQuery) -> Sequence[Asset]:
+        """Load an owner's assets ordered by newest registration first."""
+        if not 1 <= query.limit <= MAX_PAGE_SIZE:
+            raise ValueError(f"limit must be between 1 and {MAX_PAGE_SIZE}")
+        if query.offset < 0:
+            raise ValueError("offset must be non-negative")
+        return await self._repository.list_by_owner(
+            OwnerId(query.owner_id),
+            limit=query.limit,
+            offset=query.offset,
+        )
+
+
+class RecordProcessingResultInteractor:
+    """Apply an idempotent worker processing result to asset metadata."""
+
+    def __init__(self, repository: AssetRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, command: RecordProcessingResultCommand) -> Asset:
+        """Store the worker's terminal result without giving it database access."""
+        asset = await self._repository.get(AssetId(command.asset_id))
+        if asset is None:
+            raise AssetNotFoundError(f"Asset {command.asset_id} was not found")
+
+        if command.status == "ready":
+            if asset.status.value == "ready":
+                return asset
+            if command.preview_object_key is None:
+                raise ValueError("preview_object_key is required for a ready result")
+            asset.mark_ready(ObjectKey(command.preview_object_key))
+        elif command.status == "failed":
+            if asset.status.value == "failed":
+                return asset
+            if command.processing_error is None:
+                raise ValueError("processing_error is required for a failed result")
+            asset.mark_failed(command.processing_error)
+        else:
+            raise ValueError("status must be ready or failed")
+
+        await self._repository.update(asset)
+        return asset
