@@ -1,0 +1,36 @@
+{
+  "name": "assetflow-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --host 0.0.0.0",
+    "build": "nuxt build",
+    "start": "node .output/server/index.mjs",
+    "test": "nuxt prepare && vitest run",
+    "test:watch": "vitest",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@nuxtjs/color-mode": "^4.0.0",
+    "@nuxtjs/i18n": "^10.6.0",
+    "@tanstack/vue-query": "^5.90.20",
+    "@vee-validate/zod": "^4.15.1",
+    "@vueuse/nuxt": "^13.9.0",
+    "@lucide/vue": "^1.71.0",
+    "nuxt": "^4.5.2",
+    "reka-ui": "^2.7.0",
+    "vee-validate": "^4.15.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@nuxt/test-utils": "^3.21.0",
+    "@vue/test-utils": "^2.4.6",
+    "happy-dom": "^18.0.1",
+    "shadcn-nuxt": "^2.2.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.7.3",
+    "vue-tsc": "^2.2.0",
+    "vitest": "^3.0.5"
+  }
+}
