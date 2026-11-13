@@ -1,5 +1,9 @@
-from argon2 import PasswordHasher as _Argon2LibPasswordHasher
-from argon2 import Type
+from typing import override
+
+from argon2 import (
+    PasswordHasher as _Argon2LibPasswordHasher,
+    Type,
+)
 from argon2.exceptions import InvalidHashError, VerificationError
 
 from src.contexts.user.domain.ports.password_hasher import PasswordHasher
@@ -17,6 +21,7 @@ class Argon2PasswordHasher(PasswordHasher):
             type=Type.ID,
         )
 
+    @override
     def hash(
         self,
         plain_password: str,
@@ -26,6 +31,7 @@ class Argon2PasswordHasher(PasswordHasher):
         )
         return PasswordHash(value=encoded_hash)
 
+    @override
     def verify(
         self,
         plain_password: str,
@@ -42,6 +48,7 @@ class Argon2PasswordHasher(PasswordHasher):
         ):
             return False
 
+    @override
     def needs_rehash(self, password_hash: PasswordHash) -> bool:
         """Returns whether a successful login should replace an old hash."""
         return self._password_hasher.check_needs_rehash(password_hash.value)

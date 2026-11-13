@@ -1,4 +1,3 @@
-from abc import ABC
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -28,7 +27,7 @@ class Event:
         if self.event_id:
             return
 
-        object.__setattr__(  # noqa: PLC2801
+        object.__setattr__(  # ruff: ignore[unnecessary-dunder-call]
             self,
             "event_id",
             event_id,
@@ -38,7 +37,7 @@ class Event:
         if self.event_date:
             return
 
-        object.__setattr__(  # noqa: PLC2801
+        object.__setattr__(  # ruff: ignore[unnecessary-dunder-call]
             self,
             "event_date",
             event_date,

@@ -1,8 +1,7 @@
 from typing import Protocol
 
 from src.contexts.oauth.domain.entities import AuthorizationGrant, OAuthClient
-from src.contexts.oauth.domain.value_objects import OAuthClientId
-from src.contexts.oauth.domain.value_objects import AccessTokenClaims
+from src.contexts.oauth.domain.value_objects import AccessTokenClaims, OAuthClientId
 
 
 class AccessTokenIssuer(Protocol):

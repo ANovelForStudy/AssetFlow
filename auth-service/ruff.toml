@@ -1,16 +1,16 @@
 # Configuration file example:  https://docs.astral.sh/ruff/configuration/
 # All settings:                https://docs.astral.sh/ruff/settings/
 
-fix = true
+fix = false
 preview = true
 
 line-length = 90
 indent-width = 4
 
-target-version = "py314"
+target-version = "py313"
 
 include = [
-    "src/answer_service/**/*.py",
+    "src/**/*.py",
     "tests/**/*.py",
     "pyproject.toml",
 ]
@@ -63,32 +63,12 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-# Alembic generates migration filenames with timestamps (e.g. 14_1957_52_...) that start
-# with digits — these are not valid Python identifiers but cannot be renamed.
-# Version subdirs (2026/, 03/) are not Python packages; __init__.py would break mypy.
-# The revision summary comes from the `-m` message via the alembic template, so it
-# is not a sentence (D415).
-"src/answer_service/infrastructure/persistence/migrations/**/*.py" = [
-    "N999",
-    "INP001",
-    "D415",
-]
 # Tests: asserts are the point (S101); fake credentials and magic literals are
 # expected fixture data (S105/S106/S107/PLR2004); object-mother factories take
 # many keyword args (PLR0913); private access is fine in tests (SLF001).
 "tests/**/*.py" = ["S101", "S105", "S106", "S107", "PLR2004", "PLR0913", "SLF001"]
-# A FastAPI route handler's parameters *are* its query string: every filter the
-# statistics listing offers is one more parameter FastAPI must see by name, so
-# the argument count is dictated by the API contract, not by a refactor.
-"src/answer_service/presentation/http/v1/routes/statistics/list_query_logs/handlers.py" = [
-    "PLR0913",
-    "PLR0917",
-]
-
 [lint.flake8-type-checking]
-# dature/adaptix resolves dataclass field annotations at runtime via
-# get_type_hints, so imports used only in field annotations must stay
-# importable — don't push them into a TYPE_CHECKING block.
+# Dataclass annotations are also resolved at runtime.
 runtime-evaluated-decorators = ["dataclasses.dataclass"]
 
 [lint.isort]
@@ -106,3 +86,4 @@ mark-parentheses = true
 parametrize-names-type = "tuple"
 parametrize-values-type = "tuple"
 parametrize-values-row-type = "tuple"
+

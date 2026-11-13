@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from typing import ClassVar, final
+from typing import ClassVar, final, override
 
 from src.contexts.user.domain.errors import InvalidPasswordHashError
 from src.shared.domain.value_object import ValueObject
@@ -19,6 +19,7 @@ class PasswordHash(ValueObject):
         r"\$(?P<salt>[A-Za-z0-9+/]+)\$(?P<digest>[A-Za-z0-9+/]+)$"
     )
 
+    @override
     def _validate(self) -> None:
         if not self.value:
             message = "Password hash cannot be empty."
@@ -28,5 +29,6 @@ class PasswordHash(ValueObject):
             message = "Password hash must be an encoded Argon2id PHC string."
             raise InvalidPasswordHashError(message)
 
+    @override
     def __repr__(self) -> str:
         return f"{type(self).__name__}(value=<redacted>)"

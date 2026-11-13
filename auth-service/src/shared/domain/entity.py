@@ -1,8 +1,7 @@
-from abc import ABC
 from collections.abc import Hashable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, override
 
 from src.shared.domain.error import DomainError, InconsistentTimeError
 
@@ -32,6 +31,7 @@ class Entity[EntityId: Hashable]:
 
             raise InconsistentTimeError(message)
 
+    @override
     def __setattr__(self, name: str, value: Any) -> None:
         if name == "id" and getattr(self, "id", None) is not None:
             message = "Changing entity ID rejected"
@@ -40,11 +40,13 @@ class Entity[EntityId: Hashable]:
 
         super().__setattr__(name, value)
 
+    @override
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Entity):
             return NotImplemented
 
         return bool(other.id == self.id)
 
+    @override
     def __hash__(self) -> int:
         return hash(self.id)

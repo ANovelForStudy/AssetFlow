@@ -37,11 +37,17 @@ class OAuthClient(Aggregate[OAuthClientId]):
             message = "OAuth client name cannot be empty."
             raise InvalidClientConfigurationError(message)
 
-        if self.client_type is OAuthClientType.CONFIDENTIAL and self.client_secret_hash is None:
+        if (
+            self.client_type is OAuthClientType.CONFIDENTIAL
+            and self.client_secret_hash is None
+        ):
             message = "A confidential OAuth client requires a client-secret hash."
             raise InvalidClientConfigurationError(message)
 
-        if self.client_type is OAuthClientType.PUBLIC and self.client_secret_hash is not None:
+        if (
+            self.client_type is OAuthClientType.PUBLIC
+            and self.client_secret_hash is not None
+        ):
             message = "A public OAuth client must not have a client-secret hash."
             raise InvalidClientConfigurationError(message)
 
@@ -64,12 +70,17 @@ class AuthorizationGrant:
     expires_at: datetime
     used: bool = False
 
-    def redeem(self, *, now: datetime, client_id: OAuthClientId, redirect_uri: RedirectUri) -> AuthorizationGrant:
+    def redeem(
+        self, *, now: datetime, client_id: OAuthClientId, redirect_uri: RedirectUri
+    ) -> AuthorizationGrant:
         if self.used or now >= self.expires_at:
             message = "Authorization grant has expired or has already been redeemed."
             raise InvalidGrantError(message)
         if client_id != self.client_id or redirect_uri != self.redirect_uri:
-            message = "Authorization grant does not belong to this OAuth client or redirect URI."
+            message = (
+                "Authorization grant does not belong to this OAuth client "
+                "or redirect URI."
+            )
             raise InvalidGrantError(message)
         return AuthorizationGrant(
             client_id=self.client_id,

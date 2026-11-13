@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import final
+from typing import final, override
 
 from email_validator import EmailNotValidError, validate_email
 
@@ -18,6 +18,7 @@ from src.shared.domain.value_object import ValueObject
 class EmailAddress(ValueObject):
     value: str
 
+    @override
     def _validate(self) -> None:
         try:
             valid = validate_email(

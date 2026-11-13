@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar, NewType, final
+from typing import ClassVar, NewType, final, override
 from uuid import UUID
 
 from src.contexts.identity.domain.errors import InvalidUsernameError
@@ -24,7 +24,10 @@ class Username(ValueObject):
 
     _PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"^[a-z][a-z0-9_]{2,31}$")
 
+    @override
     def _validate(self) -> None:
         if not isinstance(self.value, str) or self._PATTERN.fullmatch(self.value) is None:
-            message = "Username must contain 3-32 lowercase letters, digits, or underscores."
+            message = (
+                "Username must contain 3-32 lowercase letters, digits, or underscores."
+            )
             raise InvalidUsernameError(message)

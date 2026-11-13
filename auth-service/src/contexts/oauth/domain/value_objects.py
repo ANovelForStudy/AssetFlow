@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import ClassVar, NewType, final
+from typing import ClassVar, NewType, final, override
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -24,9 +24,13 @@ class Scope(ValueObject):
 
     _PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"^[a-z][a-z0-9._-]{0,62}$")
 
+    @override
     def _validate(self) -> None:
         if not isinstance(self.value, str) or self._PATTERN.fullmatch(self.value) is None:
-            message = "Scope must contain 1-63 lowercase letters, digits, dots, hyphens, or underscores."
+            message = (
+                "Scope must contain 1-63 lowercase letters, digits, "
+                "dots, hyphens, or underscores."
+            )
             raise InvalidScopeError(message)
 
 
@@ -35,11 +39,8 @@ class Scope(ValueObject):
 class RedirectUri(ValueObject):
     value: str
 
+    @override
     def _validate(self) -> None:
-        if not isinstance(self.value, str):
-            message = "Redirect URI must be a string."
-            raise InvalidRedirectUriError(message)
-
         parsed = urlparse(self.value)
         is_loopback = parsed.hostname in {"127.0.0.1", "::1", "localhost"}
         if parsed.scheme != "https" and not (parsed.scheme == "http" and is_loopback):
@@ -56,11 +57,15 @@ class RedirectUri(ValueObject):
 class TokenLifetime(ValueObject):
     value: timedelta
 
-    _MAXIMUM: ClassVar[timedelta] = timedelta(hours=1)
+    MAXIMUM: ClassVar[timedelta] = timedelta(hours=1)
 
+    @override
     def _validate(self) -> None:
-        if not isinstance(self.value, timedelta) or not timedelta() < self.value <= self._MAXIMUM:
-            message = "Access-token lifetime must be greater than zero and no more than one hour."
+        if (
+            not isinstance(self.value, timedelta)
+            or not timedelta() < self.value <= self.MAXIMUM
+        ):
+            message = "Access-token lifetime must be in the interval (zero, one hour]."
             raise InvalidTokenClaimsError(message)
 
 
@@ -74,6 +79,7 @@ class AccessTokenClaims(ValueObject):
     scopes: frozenset[Scope]
     permissions: frozenset[str]
 
+    @override
     def _validate(self) -> None:
         if not self.subject or not self.audience:
             message = "Token subject and audience cannot be empty."
@@ -84,12 +90,13 @@ class AccessTokenClaims(ValueObject):
         if self.expires_at <= self.issued_at:
             message = "Token expiry must be later than issue time."
             raise InvalidTokenClaimsError(message)
-        if self.expires_at - self.issued_at > TokenLifetime._MAXIMUM:
+        if self.expires_at - self.issued_at > TokenLifetime.MAXIMUM:
             message = "Access-token lifetime must not exceed one hour."
             raise InvalidTokenClaimsError(message)
 
     @classmethod
-    def issue(
+    # Explicit claims form the public factory contract.
+    def issue(  # ruff: ignore[too-many-arguments]
         cls,
         *,
         subject: str,
