@@ -6,7 +6,7 @@ class UserDomainError(DomainError):
 
 
 class InvalidEmailAddressError(DomainFieldError):
-    """Raised when user email address is invalid."""
+    """Base error for the email address validation problems."""
 
 
 class InvalidEmailAddressFormatError(InvalidEmailAddressError):
@@ -15,3 +15,11 @@ class InvalidEmailAddressFormatError(InvalidEmailAddressError):
 
 class NonNormalizedEmailAddressError(InvalidEmailAddressError):
     """Raised when the email address is valid but not in canonical form."""
+
+
+class InvalidPasswordHashError(DomainFieldError):
+    """Base error for the password hash validation problems."""
+
+
+class WeakPasswordError(DomainFieldError):
+    """Raised when the raw password is too weak."""

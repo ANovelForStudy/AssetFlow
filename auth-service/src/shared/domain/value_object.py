@@ -8,7 +8,6 @@ from src.shared.domain.error import DomainError
 
 @dataclass(
     eq=True,
-    kw_only=True,
     frozen=True,
 )
 class ValueObject(ABC):

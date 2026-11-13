@@ -1,6 +1,6 @@
 from collections import deque
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from src.shared.domain.event import Event
 
@@ -10,7 +10,7 @@ from src.shared.domain.event import Event
     frozen=True,
 )
 class EventsCollection:
-    events: deque[Event]
+    events: deque[Event] = field(default_factory=deque)
 
     def add_event(self, event: Event) -> None:
         self.events.append(event)
