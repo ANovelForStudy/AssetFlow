@@ -1,0 +1,34 @@
+param(
+    [ValidateSet('all', 'auth-service', 'asset-service', 'worker-service')]
+    [string]$Service = 'all'
+)
+
+$ErrorActionPreference = 'Stop'
+$projectRoot = Split-Path $PSScriptRoot -Parent
+$services = if ($Service -eq 'all') {
+    @('auth-service', 'asset-service', 'worker-service')
+} else {
+    @($Service)
+}
+$failed = $false
+
+foreach ($currentService in $services) {
+    Push-Location (Join-Path $projectRoot $currentService)
+    try {
+        Write-Host "Checking $currentService"
+        uv run ty check src tests
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        uv run mypy src tests
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        uv run ruff check src tests
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        uv run ruff format --check src tests
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        uv run pytest -q
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+    } finally {
+        Pop-Location
+    }
+}
+
+if ($failed) { exit 1 }
