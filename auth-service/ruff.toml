@@ -63,6 +63,10 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
+# FastAPI guarantees closure of request-scoped yield dependencies.
+"src/presentation/http/dependencies.py" = ["ASYNC119"]
+# OAuth's literal token_type is a public protocol constant, not a password.
+"src/presentation/http/oauth/token/schemas.py" = ["S105"]
 # Tests: asserts are the point (S101); fake credentials and magic literals are
 # expected fixture data (S105/S106/S107/PLR2004); object-mother factories take
 # many keyword args (PLR0913); private access is fine in tests (SLF001).
