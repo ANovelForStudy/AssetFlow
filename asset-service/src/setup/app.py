@@ -7,11 +7,16 @@ from litestar.datastructures import State
 from litestar.status_codes import HTTP_404_NOT_FOUND
 
 from src.contexts.asset.application.errors import AssetNotFoundError
-from src.contexts.asset.presentation.http.v1.assets.controllers import AssetsController
+from src.contexts.asset.presentation.http.v1.assets.detail.endpoint import detail
+from src.contexts.asset.presentation.http.v1.assets.download.endpoint import download
+from src.contexts.asset.presentation.http.v1.assets.listing.endpoint import listing
+from src.contexts.asset.presentation.http.v1.assets.upload.endpoint import upload
 from src.contexts.asset.presentation.http.v1.internal_assets.controllers import (
     InternalAssetsController,
 )
+from src.presentation.health.endpoint import health
 from src.setup.ioc.providers import AssetProvider, CoreProvider
+from src.setup.lifespan import lifespan
 
 
 def asset_not_found_handler(
@@ -25,9 +30,33 @@ def asset_not_found_handler(
 def create_app() -> Litestar:
     """Compose the HTTP delivery adapter and its Dishka container."""
     app = Litestar(
-        route_handlers=[AssetsController, InternalAssetsController],
-        exception_handlers={AssetNotFoundError: asset_not_found_handler},
+        route_handlers=[
+            health,
+            upload,
+            listing,
+            detail,
+            download,
+            InternalAssetsController,
+        ],
+        lifespan=[lifespan],
+        exception_handlers={
+            AssetNotFoundError: asset_not_found_handler,
+            PermissionError: permission_handler,
+            ValueError: validation_handler,
+        },
     )
     container = make_async_container(CoreProvider(), AssetProvider())
     setup_dishka(container=container, app=app)
     return app
+
+
+def permission_handler(
+    _: Request[object, object, State], __: PermissionError
+) -> Response[dict[str, str]]:
+    return Response({"detail": "Permission denied"}, status_code=403)
+
+
+def validation_handler(
+    _: Request[object, object, State], __: ValueError
+) -> Response[dict[str, str]]:
+    return Response({"detail": "Invalid request"}, status_code=400)

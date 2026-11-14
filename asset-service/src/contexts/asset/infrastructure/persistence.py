@@ -49,13 +49,13 @@ class SQLAlchemyAssetRepository:
         self._session = session
 
     async def add(self, asset: Asset) -> None:
-        """Persist one new asset and commit the request transaction."""
+        """Flush metadata into the transaction shared with the processing outbox."""
         self._session.add(self._to_model(asset))
-        await self._session.commit()
+        await self._session.flush()
 
     async def get(self, asset_id: AssetId) -> Asset | None:
         """Find one asset and map it back to the domain aggregate."""
-        model = await self._session.get(AssetModel, asset_id)
+        model = await self._session.get(AssetModel, asset_id, with_for_update=True)
         return self._to_domain(model) if model is not None else None
 
     async def update(self, asset: Asset) -> None:

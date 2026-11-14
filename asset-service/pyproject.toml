@@ -6,14 +6,27 @@ dependencies = [
     "aio-pika>=10.2.3",
     "alembic>=1.20.1",
     "asyncpg>=0.31.0",
+    "boto3>=1.44.3",
     "dishka>=1.10.1",
+    "httpx>=0.28.1",
     "litestar[standard]>=2.19.0",
+    "loguru>=0.8.0",
     "msgspec>=0.20.0",
+    "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.6",
 ]
 
 [dependency-groups]
-dev = ["mypy>=2.4.0", "ruff>=0.17.2", "ty>=0.0.91", "pytest>=9.1.1", "pytest-asyncio>=1.4.1", "hypothesis>=6.170.13"]
+dev = [
+    "mypy>=2.4.0",
+    "ruff>=0.17.2",
+    "ty>=0.0.91",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.1",
+    "hypothesis>=6.170.13",
+    "boto3-stubs[s3]>=1.44.2",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -27,6 +40,6 @@ all = "error"
 # SQLAlchemy's mapped_column intentionally returns MappedColumn[Any]; the declared
 # Mapped[T] is the ORM's supported typing contract, checked by mypy and ty.
 [[tool.ty.overrides]]
-include = ["src/contexts/asset/infrastructure/persistence.py"]
+include = ["src/contexts/asset/infrastructure/persistence.py", "src/contexts/asset/infrastructure/outbox/model.py"]
 [tool.ty.overrides.rules]
 unsound-assignment = "ignore"

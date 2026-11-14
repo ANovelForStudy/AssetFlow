@@ -1,0 +1,46 @@
+"""Download authorized content through the same-origin gateway."""
+
+from urllib.parse import quote
+from uuid import UUID
+
+from dishka.integrations.litestar import FromDishka, inject
+from litestar import Request, Response, get
+from litestar.datastructures import State
+from litestar.exceptions import NotFoundException
+
+from src.contexts.asset.application.interactors import GetAssetInteractor
+from src.contexts.asset.application.storage import BinaryStorage
+from src.presentation.security import actor, authenticate
+
+
+@get("/assets/{asset_id:uuid}/content", guards=[authenticate])
+@inject
+async def download(
+    asset_id: UUID,
+    request: Request[object, object, State],
+    interactor: FromDishka[GetAssetInteractor],
+    storage: FromDishka[BinaryStorage],
+    *,
+    preview: bool = False,
+) -> Response[bytes]:
+    """Send originals as attachments and generated WebP previews inline."""
+    asset = await interactor.execute(asset_id)
+    actor(request).require_asset(asset, "assets:read")
+    key = asset.preview_object_key if preview else asset.object_key
+    if key is None:
+        raise NotFoundException("Preview unavailable")
+    content = await storage.read(key.value)
+    disposition = (
+        "inline"
+        if preview
+        else f"attachment; filename*=UTF-8''{quote(asset.original_filename.value)}"
+    )
+    return Response(
+        content,
+        media_type="image/webp" if preview else "application/octet-stream",
+        headers={
+            "Content-Disposition": disposition,
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

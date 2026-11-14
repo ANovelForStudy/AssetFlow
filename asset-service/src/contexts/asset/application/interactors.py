@@ -127,6 +127,9 @@ class RecordProcessingResultInteractor:
         if asset is None:
             raise AssetNotFoundError(f"Asset {command.asset_id} was not found")
 
+        if asset.status.value in {"ready", "failed"}:
+            return asset
+
         if command.status == "ready":
             if asset.status.value == "ready":
                 return asset

@@ -3,6 +3,8 @@
 from collections.abc import AsyncIterable
 
 import aio_pika
+import boto3
+from botocore.config import Config
 from dishka import Provider, Scope, provide
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -21,10 +23,11 @@ from src.contexts.asset.application.interactors import (
     RecordProcessingResultInteractor,
     RegisterAssetInteractor,
 )
+from src.contexts.asset.application.storage import BinaryStorage
+from src.contexts.asset.application.upload import Upload
+from src.contexts.asset.infrastructure.outbox.publisher import OutboxPublisher
 from src.contexts.asset.infrastructure.persistence import SQLAlchemyAssetRepository
-from src.contexts.asset.infrastructure.task_publisher import (
-    RabbitMQProcessingTaskPublisher,
-)
+from src.contexts.asset.infrastructure.storage import S3Storage
 from src.setup.config import Settings
 
 
@@ -87,10 +90,26 @@ class AssetProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def task_publisher(
         self,
-        processing_exchange: aio_pika.abc.AbstractExchange,
+        session: AsyncSession,
     ) -> ProcessingTaskPublisher:
-        """Bind application publishing to the broker adapter."""
-        return RabbitMQProcessingTaskPublisher(processing_exchange)
+        """Bind task scheduling to the transactional outbox adapter."""
+        return OutboxPublisher(session)
+
+    @provide(scope=Scope.APP)
+    def storage(self, settings: Settings) -> BinaryStorage:
+        client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=settings.s3_secret_key,
+            region_name="us-east-1",
+            config=Config(s3={"addressing_style": "path"}),
+        )
+        return S3Storage(client, settings.s3_bucket)
+
+    @provide(scope=Scope.REQUEST)
+    def upload(self, storage: BinaryStorage, register: RegisterAssetInteractor) -> Upload:
+        return Upload(storage, register)
 
     @provide(scope=Scope.REQUEST)
     def register_asset_interactor(
