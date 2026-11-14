@@ -40,7 +40,7 @@ class WorkerProvider(Provider):
     @provide(scope=Scope.APP)
     def asset_service_client(self, settings: Settings) -> AssetServiceClient:
         """Build the internal callback client."""
-        return AssetServiceClient(settings.asset_service_url)
+        return AssetServiceClient(settings.asset_service_url, settings.worker_token)
 
     @provide(scope=Scope.APP)
     def preview_generator(self) -> ImagePreviewGenerator:

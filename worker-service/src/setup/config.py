@@ -14,11 +14,13 @@ class Settings:
     s3_secret_key: str
     s3_bucket: str
     asset_service_url: str
+    worker_token: str
 
     @classmethod
     def from_environment(cls) -> "Settings":
         """Read local defaults suitable for running the worker outside Docker."""
         return cls(
+            worker_token=os.environ["WORKER_TOKEN"],
             broker_url=os.getenv(
                 "WORKER_BROKER_URL", "amqp://assetflow:assetflow@localhost:5672/"
             ),

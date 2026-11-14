@@ -6,8 +6,14 @@ import httpx
 class AssetServiceClient:
     """Report asynchronous processing results without accessing another service's DB."""
 
-    def __init__(self, base_url: str) -> None:
-        self._client = httpx.Client(base_url=base_url, timeout=10.0)
+    def __init__(self, base_url: str, token: str) -> None:
+        self._client = httpx.Client(
+            base_url=base_url, timeout=10.0, headers={"X-Worker-Token": token}
+        )
+
+    def close(self) -> None:
+        """Release the callback connection pool during shutdown."""
+        self._client.close()
 
     def mark_ready(self, *, asset_id: str, preview_object_key: str) -> None:
         """Tell asset-service that a preview was stored successfully."""

@@ -4,6 +4,15 @@ from src.application.dto import ProcessAssetMessage
 from src.application.errors import UnsupportedAssetError
 from src.application.ports import ObjectStorage, PreviewGenerator, ProcessingResults
 
+SUPPORTED_CONTENT_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "application/pdf",
+    "text/plain",
+}
+
 
 class ProcessAssetInteractor:
     """Read an original image, create a thumbnail, and report its location."""
@@ -22,13 +31,17 @@ class ProcessAssetInteractor:
         """Process a supported asset and publish its terminal callback result."""
         if message.version != 1:
             raise UnsupportedAssetError(f"Unsupported message version: {message.version}")
-        if not message.content_type.startswith("image/"):
+        if message.content_type not in SUPPORTED_CONTENT_TYPES:
             raise UnsupportedAssetError(
                 f"Unsupported content type: {message.content_type}"
             )
 
         original = self._storage.download(message.object_key)
-        thumbnail = self._preview_generator.create_thumbnail(original)
+        thumbnail = (
+            self._preview_generator.create_thumbnail(original)
+            if message.content_type.startswith("image/")
+            else self._preview_generator.document_thumbnail(message.content_type)
+        )
         preview_key = f"previews/{message.asset_id}/thumbnail.webp"
         self._storage.upload(
             key=preview_key,

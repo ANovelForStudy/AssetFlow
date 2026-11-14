@@ -1,14 +1,15 @@
 """Direct RabbitMQ consumer for asynchronous asset processing."""
 
 import asyncio
-import logging
 
 import aio_pika
 import httpx
 import msgspec
 from PIL import UnidentifiedImageError
+from PIL.Image import DecompressionBombError
 from botocore.exceptions import BotoCoreError, ClientError
 from dishka import make_container
+from loguru import logger
 
 from src.application.dto import ProcessAssetMessage
 from src.application.errors import UnsupportedAssetError
@@ -16,8 +17,8 @@ from src.application.process_asset_interactor import ProcessAssetInteractor
 from src.infrastructure.asset_service_client import AssetServiceClient
 from src.setup.config import Settings
 from src.setup.ioc.providers import WorkerProvider
+from src.setup.logging import configure_logging
 
-logger = logging.getLogger(__name__)
 MAX_RETRIES = 3
 EVENTS_EXCHANGE = "asset.events"
 RETRY_EXCHANGE = "asset.retry"
@@ -26,7 +27,7 @@ RETRY_QUEUE = "asset.process.retry"
 RETRY_DELAY_MS = 2_000
 
 
-async def _publish_for_retry(
+async def publish_for_retry(
     message: aio_pika.abc.AbstractIncomingMessage,
     retry_exchange: aio_pika.abc.AbstractExchange,
 ) -> None:
@@ -42,12 +43,13 @@ async def _publish_for_retry(
             headers=headers,
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
         ),
-        routing_key=PROCESSING_QUEUE,
+        routing_key=PROCESSING_QUEUE if retry_count < MAX_RETRIES else "dead",
+        mandatory=True,
     )
     await message.ack()
 
 
-async def _handle_message(
+async def handle_message(
     message: aio_pika.abc.AbstractIncomingMessage,
     retry_exchange: aio_pika.abc.AbstractExchange,
     interactor: ProcessAssetInteractor,
@@ -56,37 +58,57 @@ async def _handle_message(
     """Execute one message with durable retry and an explicit terminal callback."""
     try:
         payload = msgspec.json.decode(message.body, type=ProcessAssetMessage)
-    except msgspec.ValidationError:
-        logger.exception("Discarding malformed asset.process message")
-        await message.reject(requeue=False)
+    except msgspec.DecodeError:
+        logger.warning("Malformed processing message; parking for inspection")
+        await retry_exchange.publish(
+            aio_pika.Message(
+                message.body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT
+            ),
+            routing_key="dead",
+            mandatory=True,
+        )
+        await message.ack()
         return
 
     try:
         await asyncio.to_thread(interactor.execute, payload)
-    except (UnsupportedAssetError, UnidentifiedImageError, OSError) as error:
+    except (
+        UnsupportedAssetError,
+        UnidentifiedImageError,
+        DecompressionBombError,
+        OSError,
+        ValueError,
+    ):
         try:
             await asyncio.to_thread(
                 asset_service_client.mark_failed,
                 asset_id=payload.asset_id,
-                processing_error=str(error),
+                processing_error="The original could not be processed",
             )
-        except httpx.TransportError:
-            await _publish_for_retry(message, retry_exchange)
+        except httpx.HTTPError:
+            await publish_for_retry(message, retry_exchange)
         else:
             await message.ack()
-    except (BotoCoreError, ClientError, httpx.TransportError) as error:
+    except (BotoCoreError, ClientError, httpx.HTTPError):
         headers = message.headers or {}
         retries = headers.get("x-retry-count", 0)
         retry_count = retries if isinstance(retries, int) else 0
         if retry_count >= MAX_RETRIES:
-            await asyncio.to_thread(
-                asset_service_client.mark_failed,
-                asset_id=payload.asset_id,
-                processing_error=f"Transient dependency failure: {error}",
-            )
-            await message.ack()
+            try:
+                await asyncio.to_thread(
+                    asset_service_client.mark_failed,
+                    asset_id=payload.asset_id,
+                    processing_error="Processing dependencies remained unavailable",
+                )
+            except httpx.HTTPError:
+                await publish_for_retry(message, retry_exchange)
+            else:
+                await message.ack()
             return
-        await _publish_for_retry(message, retry_exchange)
+        await publish_for_retry(message, retry_exchange)
+    else:
+        await message.ack()
+        logger.bind(asset_id=payload.asset_id).info("Asset processing completed")
 
 
 async def _consume() -> None:
@@ -98,7 +120,7 @@ async def _consume() -> None:
     connection = await aio_pika.connect_robust(settings.broker_url)
 
     try:
-        channel = await connection.channel()
+        channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
         await channel.set_qos(prefetch_count=1)
         events_exchange = await channel.declare_exchange(
             EVENTS_EXCHANGE,
@@ -122,11 +144,13 @@ async def _consume() -> None:
             },
         )
         await retry_queue.bind(retry_exchange, routing_key=PROCESSING_QUEUE)
+        dead_queue = await channel.declare_queue("asset.process.dead", durable=True)
+        await dead_queue.bind(retry_exchange, routing_key="dead")
 
-        logger.info("Consuming %s from RabbitMQ", PROCESSING_QUEUE)
+        logger.info("Consuming {} from RabbitMQ", PROCESSING_QUEUE)
         async with queue.iterator() as iterator:
             async for message in iterator:
-                await _handle_message(
+                await handle_message(
                     message,
                     retry_exchange,
                     interactor,
@@ -134,10 +158,11 @@ async def _consume() -> None:
                 )
     finally:
         await connection.close()
+        asset_service_client.close()
         container.close()
 
 
 def run_worker() -> None:
     """Run the RabbitMQ consumer as the worker-service process."""
-    logging.basicConfig(level=logging.INFO)
+    configure_logging()
     asyncio.run(_consume())

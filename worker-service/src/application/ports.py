@@ -22,6 +22,10 @@ class PreviewGenerator(Protocol):
         """Return a WebP thumbnail."""
         ...
 
+    def document_thumbnail(self, content_type: str) -> bytes:
+        """Return a format-identifying preview for a non-image document."""
+        ...
+
 
 class ProcessingResults(Protocol):
     """Report processing outcomes to the asset owner service."""
