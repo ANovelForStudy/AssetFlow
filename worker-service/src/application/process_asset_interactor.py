@@ -1,7 +1,11 @@
 """Workflow that derives and stores an image preview."""
 
 from src.application.dto import ProcessAssetMessage
-from src.application.errors import UnsupportedAssetError
+from src.application.errors import (
+    AssetRemovedError,
+    OriginalMissingError,
+    UnsupportedAssetError,
+)
 from src.application.ports import ObjectStorage, PreviewGenerator, ProcessingResults
 
 SUPPORTED_CONTENT_TYPES = {
@@ -31,12 +35,26 @@ class ProcessAssetInteractor:
         """Process a supported asset and publish its terminal callback result."""
         if message.version != 1:
             raise UnsupportedAssetError(f"Unsupported message version: {message.version}")
+        if message.operation == "delete":
+            self._storage.remove(message.object_key)
+            self._storage.remove(f"previews/{message.asset_id}/thumbnail.webp")
+            return
+        if message.operation != "process":
+            raise UnsupportedAssetError("Unsupported operation")
         if message.content_type not in SUPPORTED_CONTENT_TYPES:
             raise UnsupportedAssetError(
                 f"Unsupported content type: {message.content_type}"
             )
 
-        original = self._storage.download(message.object_key)
+        try:
+            original = self._storage.download(message.object_key)
+        except OriginalMissingError:
+            self._storage.remove(f"previews/{message.asset_id}/thumbnail.webp")
+            self._asset_service_client.mark_failed(
+                asset_id=message.asset_id,
+                processing_error="Original file is unavailable",
+            )
+            return
         thumbnail = (
             self._preview_generator.create_thumbnail(original)
             if message.content_type.startswith("image/")
@@ -48,7 +66,10 @@ class ProcessAssetInteractor:
             data=thumbnail,
             content_type="image/webp",
         )
-        self._asset_service_client.mark_ready(
-            asset_id=message.asset_id,
-            preview_object_key=preview_key,
-        )
+        try:
+            self._asset_service_client.mark_ready(
+                asset_id=message.asset_id,
+                preview_object_key=preview_key,
+            )
+        except AssetRemovedError:
+            self._storage.remove(preview_key)

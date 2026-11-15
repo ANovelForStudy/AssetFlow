@@ -10,3 +10,4 @@ class ProcessAssetMessage(msgspec.Struct, kw_only=True):
     asset_id: str
     object_key: str
     content_type: str
+    operation: str = "process"

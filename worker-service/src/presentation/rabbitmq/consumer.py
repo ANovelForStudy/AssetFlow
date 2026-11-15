@@ -93,7 +93,7 @@ async def handle_message(
         headers = message.headers or {}
         retries = headers.get("x-retry-count", 0)
         retry_count = retries if isinstance(retries, int) else 0
-        if retry_count >= MAX_RETRIES:
+        if retry_count >= MAX_RETRIES and payload.operation != "delete":
             try:
                 await asyncio.to_thread(
                     asset_service_client.mark_failed,

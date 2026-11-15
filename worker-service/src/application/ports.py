@@ -6,6 +6,10 @@ from typing import Protocol
 class ObjectStorage(Protocol):
     """Read original objects and persist deterministic processing outputs."""
 
+    def remove(self, key: str) -> None:
+        """Delete an object idempotently."""
+        ...
+
     def download(self, key: str) -> bytes:
         """Read an original object."""
         ...

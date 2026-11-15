@@ -2,6 +2,8 @@
 
 import httpx
 
+from src.application.errors import AssetRemovedError
+
 
 class AssetServiceClient:
     """Report asynchronous processing results without accessing another service's DB."""
@@ -21,6 +23,8 @@ class AssetServiceClient:
             f"/internal/assets/{asset_id}/processing-result",
             json={"status": "ready", "preview_object_key": preview_object_key},
         )
+        if response.status_code == httpx.codes.NOT_FOUND:
+            raise AssetRemovedError
         response.raise_for_status()
 
     def mark_failed(self, *, asset_id: str, processing_error: str) -> None:
@@ -29,4 +33,6 @@ class AssetServiceClient:
             f"/internal/assets/{asset_id}/processing-result",
             json={"status": "failed", "processing_error": processing_error},
         )
+        if response.status_code == httpx.codes.NOT_FOUND:
+            return
         response.raise_for_status()

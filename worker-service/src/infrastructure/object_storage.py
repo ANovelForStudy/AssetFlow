@@ -2,7 +2,10 @@
 
 from io import BytesIO
 
+from botocore.exceptions import ClientError
 from mypy_boto3_s3 import S3Client
+
+from src.application.errors import OriginalMissingError
 
 
 class ObjectStorage:
@@ -14,12 +17,20 @@ class ObjectStorage:
 
     def download(self, key: str) -> bytes:
         """Read one object fully and release its HTTP connection."""
-        response = self._client.get_object(Bucket=self._bucket_name, Key=key)
+        try:
+            response = self._client.get_object(Bucket=self._bucket_name, Key=key)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") in {"NoSuchKey", "404"}:
+                raise OriginalMissingError(key) from error
+            raise
         body = response["Body"]
         try:
             return body.read()
         finally:
             body.close()
+
+    def remove(self, key: str) -> None:
+        self._client.delete_object(Bucket=self._bucket_name, Key=key)
 
     def upload(self, *, key: str, data: bytes, content_type: str) -> None:
         """Write a deterministic preview object key for idempotent task execution."""
