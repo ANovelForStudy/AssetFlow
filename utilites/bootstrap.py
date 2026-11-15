@@ -38,6 +38,10 @@ def main() -> None:
             "WORKER_TOKEN",
             "ELASTIC_PASSWORD",
             "WEED_ADMIN_UI_PASSWORD",
+            "MONGO_ROOT_PASSWORD",
+            "MONGO_ASSET_PASSWORD",
+            "KIBANA_SYSTEM_PASSWORD",
+            "KIBANA_ENCRYPTION_KEY",
         )
         if name not in names
     }

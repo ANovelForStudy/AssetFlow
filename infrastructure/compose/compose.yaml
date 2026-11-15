@@ -1,6 +1,7 @@
 name: assetflow
 
 x-auth-environment: &auth-environment
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     AUTH_DATABASE_URL: postgresql+asyncpg://auth:${AUTH_DB_PASSWORD:?Run utilites/bootstrap.py}@auth-db:5432/auth
     AUTH_VALKEY_URL: redis://:${VALKEY_PASSWORD:?Run bootstrap}@valkey:6379/0
     AUTH_PRIVATE_KEY_PATH: /run/secrets/jwt.pem
@@ -13,6 +14,7 @@ x-auth-environment: &auth-environment
     AUTH_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
 
 x-asset-environment: &asset-environment
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     ASSET_SERVICE_DATABASE_URL: postgresql+asyncpg://assets:${ASSET_DB_PASSWORD:?Run bootstrap}@asset-db:5432/assets
     ASSET_SERVICE_BROKER_URL: amqp://assetflow:${RABBITMQ_PASSWORD:?Run bootstrap}@rabbitmq:5672/
     ASSET_S3_ENDPOINT: http://object-storage:8333
@@ -23,8 +25,67 @@ x-asset-environment: &asset-environment
     ASSET_WORKER_TOKEN: ${WORKER_TOKEN:?Run bootstrap}
     ASSET_SEARCH_URL: http://elasticsearch:9200
     ASSET_SEARCH_PASSWORD: ${ELASTIC_PASSWORD:?Run utilites/bootstrap.py}
+    ASSET_MONGO_URL: mongodb://assetflow:${MONGO_ASSET_PASSWORD:?Run bootstrap}@mongodb:27017/assetflow?authSource=assetflow
 
 services:
+    otel-collector:
+        restart: unless-stopped
+        image: otel/opentelemetry-collector:0.165.0
+        command: [--config=/etc/otelcol/config.yaml]
+        volumes: ["../otel/collector.yaml:/etc/otelcol/config.yaml:ro"]
+        mem_limit: 256m
+
+    mongodb:
+        restart: unless-stopped
+        image: mongo:8.0
+        environment:
+            MONGO_INITDB_ROOT_USERNAME: root
+            MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Run bootstrap}
+            MONGO_ASSET_PASSWORD: ${MONGO_ASSET_PASSWORD:?Run bootstrap}
+        volumes:
+            - mongo_data:/data/db
+            - ../mongo/init.js:/docker-entrypoint-initdb.d/assetflow.js:ro
+        mem_limit: 768m
+        command: [mongod, --wiredTigerCacheSizeGB, "0.25"]
+        healthcheck:
+            test: [CMD, mongosh, --quiet, --eval, 'db.adminCommand({ping: 1})']
+            interval: 10s
+            retries: 20
+            start_period: 30s
+
+    kibana-init:
+        build: ../../auth-service
+        command: [python, /utilities/elastic.py]
+        volumes: ["../../utilites/elastic.py:/utilities/elastic.py:ro"]
+        environment:
+            ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+            KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:?Run bootstrap}
+        depends_on:
+            elasticsearch: { condition: service_healthy }
+
+    kibana:
+        restart: unless-stopped
+        image: docker.elastic.co/kibana/kibana:9.5.6
+        ports: ["127.0.0.1:5601:5601"]
+        environment:
+            ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+            ELASTICSEARCH_USERNAME: kibana_system
+            ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+            XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?Run bootstrap}
+            XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+            XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+            TELEMETRY_ENABLED: "false"
+            NODE_OPTIONS: --max-old-space-size=1536
+        mem_limit: 2g
+        healthcheck:
+            test: [CMD-SHELL, "curl -fsS http://localhost:5601/api/status > /dev/null"]
+            interval: 15s
+            timeout: 10s
+            retries: 20
+            start_period: 120s
+        depends_on:
+            kibana-init: { condition: service_completed_successfully }
+
     elasticsearch:
         restart: unless-stopped
         image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
@@ -166,6 +227,7 @@ services:
         build: ../../worker-service
         environment:
             WORKER_BROKER_URL: amqp://assetflow:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
             WORKER_S3_ENDPOINT: http://object-storage:8333
             WORKER_S3_ACCESS_KEY: assetflow
             WORKER_S3_SECRET_KEY: ${S3_SECRET_KEY}
@@ -197,3 +259,4 @@ volumes:
     valkey_data:
     seaweed_data:
     search_data:
+    mongo_data:
