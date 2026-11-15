@@ -4,6 +4,7 @@ from collections.abc import AsyncIterable
 
 import aio_pika
 import boto3
+import httpx
 from botocore.config import Config
 from dishka import Provider, Scope, provide
 from sqlalchemy.ext.asyncio import (
@@ -17,16 +18,19 @@ from src.contexts.asset.application.contracts import (
     AssetRepository,
     ProcessingTaskPublisher,
 )
+from src.contexts.asset.application.deletion import DeleteAsset
 from src.contexts.asset.application.interactors import (
     GetAssetInteractor,
     ListOwnerAssetsInteractor,
     RecordProcessingResultInteractor,
     RegisterAssetInteractor,
 )
+from src.contexts.asset.application.search import AssetSearch, SearchAssets
 from src.contexts.asset.application.storage import BinaryStorage
 from src.contexts.asset.application.upload import Upload
 from src.contexts.asset.infrastructure.outbox.publisher import OutboxPublisher
 from src.contexts.asset.infrastructure.persistence import SQLAlchemyAssetRepository
+from src.contexts.asset.infrastructure.search.client import ElasticsearchSearch
 from src.contexts.asset.infrastructure.storage import S3Storage
 from src.setup.config import Settings
 
@@ -81,6 +85,24 @@ class CoreProvider(Provider):
 
 class AssetProvider(Provider):
     """Provide context-specific adapters and application interactors."""
+
+    delete_asset = provide(DeleteAsset, scope=Scope.REQUEST)
+    search_assets = provide(SearchAssets, scope=Scope.REQUEST)
+
+    @provide(scope=Scope.APP)
+    async def search_client(
+        self, settings: Settings
+    ) -> AsyncIterable[ElasticsearchSearch]:
+        async with httpx.AsyncClient(
+            base_url=settings.search_url,
+            auth=("elastic", settings.search_password),
+            timeout=5,
+        ) as client:
+            yield ElasticsearchSearch(client)
+
+    @provide(scope=Scope.APP)
+    def search_port(self, search: ElasticsearchSearch) -> AssetSearch:
+        return search
 
     @provide(scope=Scope.REQUEST)
     def repository(self, session: AsyncSession) -> AssetRepository:

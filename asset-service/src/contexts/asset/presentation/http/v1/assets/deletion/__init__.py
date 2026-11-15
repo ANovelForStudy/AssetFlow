@@ -1,0 +1,1 @@
+"""Asset deletion endpoint."""

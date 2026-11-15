@@ -40,6 +40,6 @@ all = "error"
 # SQLAlchemy's mapped_column intentionally returns MappedColumn[Any]; the declared
 # Mapped[T] is the ORM's supported typing contract, checked by mypy and ty.
 [[tool.ty.overrides]]
-include = ["src/contexts/asset/infrastructure/persistence.py", "src/contexts/asset/infrastructure/outbox/model.py"]
+include = ["src/contexts/asset/infrastructure/persistence.py", "src/contexts/asset/infrastructure/outbox/model.py", "src/contexts/asset/infrastructure/search/model.py"]
 [tool.ty.overrides.rules]
 unsound-assignment = "ignore"

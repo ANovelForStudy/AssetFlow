@@ -29,6 +29,12 @@ class AssetRepository(Protocol):
     async def update(self, asset: Asset) -> None:
         """Persist an existing asset after a state transition."""
 
+    async def remove(self, asset: Asset) -> None:
+        """Stage metadata removal in the current transaction."""
+
+    async def list_by_ids(self, owner_id: UUID, identifiers: list[UUID]) -> list[Asset]:
+        """Recheck ownership and existence for search results."""
+
 
 class ProcessingTaskPublisher(Protocol):
     """Port for scheduling asynchronous processing of an asset."""
@@ -41,3 +47,6 @@ class ProcessingTaskPublisher(Protocol):
         content_type: str,
     ) -> None:
         """Publish a versioned processing task after metadata is committed."""
+
+    async def cleanup(self, asset: Asset) -> None:
+        """Commit metadata removal and durable binary cleanup together."""

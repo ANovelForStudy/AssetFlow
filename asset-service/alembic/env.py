@@ -16,7 +16,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-if database_url := os.getenv("ASSET_SERVICE_DATABASE_URL"):
+if (database_url := os.getenv("ASSET_SERVICE_DATABASE_URL")) is not None:
     config.set_main_option("sqlalchemy.url", database_url)
 
 target_metadata = Base.metadata

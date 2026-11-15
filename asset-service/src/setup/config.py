@@ -16,6 +16,8 @@ class Settings:
     s3_bucket: str
     auth_url: str
     worker_token: str
+    search_url: str
+    search_password: str
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -27,6 +29,8 @@ class Settings:
             s3_bucket=os.environ["ASSET_S3_BUCKET"],
             auth_url=os.environ["ASSET_AUTH_URL"],
             worker_token=os.environ["ASSET_WORKER_TOKEN"],
+            search_url=os.environ["ASSET_SEARCH_URL"],
+            search_password=os.environ["ASSET_SEARCH_PASSWORD"],
             database_url=os.getenv(
                 "ASSET_SERVICE_DATABASE_URL",
                 "postgresql+asyncpg://assetflow:assetflow@localhost:5432/assetflow",

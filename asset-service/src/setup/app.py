@@ -7,6 +7,8 @@ from litestar.datastructures import State
 from litestar.status_codes import HTTP_404_NOT_FOUND
 
 from src.contexts.asset.application.errors import AssetNotFoundError
+from src.contexts.asset.application.search import SearchUnavailableError
+from src.contexts.asset.presentation.http.v1.assets.deletion.endpoint import deletion
 from src.contexts.asset.presentation.http.v1.assets.detail.endpoint import detail
 from src.contexts.asset.presentation.http.v1.assets.download.endpoint import download
 from src.contexts.asset.presentation.http.v1.assets.listing.endpoint import listing
@@ -32,6 +34,7 @@ def create_app() -> Litestar:
     app = Litestar(
         route_handlers=[
             health,
+            deletion,
             upload,
             listing,
             detail,
@@ -43,6 +46,7 @@ def create_app() -> Litestar:
             AssetNotFoundError: asset_not_found_handler,
             PermissionError: permission_handler,
             ValueError: validation_handler,
+            SearchUnavailableError: search_unavailable_handler,
         },
     )
     container = make_async_container(CoreProvider(), AssetProvider())
@@ -60,3 +64,11 @@ def validation_handler(
     _: Request[object, object, State], __: ValueError
 ) -> Response[dict[str, str]]:
     return Response({"detail": "Invalid request"}, status_code=400)
+
+
+def search_unavailable_handler(
+    _: Request[object, object, State], __: SearchUnavailableError
+) -> Response[dict[str, str]]:
+    return Response(
+        {"detail": "Search temporarily unavailable; please retry"}, status_code=503
+    )

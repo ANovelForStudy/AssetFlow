@@ -63,6 +63,22 @@ class SQLAlchemyAssetRepository:
         await self._session.merge(self._to_model(asset))
         await self._session.commit()
 
+    async def remove(self, asset: Asset) -> None:
+        model = await self._session.get(AssetModel, asset.id, with_for_update=True)
+        if model is not None:
+            await self._session.delete(model)
+            await self._session.flush()
+
+    async def list_by_ids(self, owner_id: UUID, identifiers: list[UUID]) -> list[Asset]:
+        records = await self._session.scalars(
+            select(AssetModel).where(
+                AssetModel.owner_id == owner_id,
+                AssetModel.id.in_(identifiers),
+            )
+        )
+        assets = {record.id: self._to_domain(record) for record in records}
+        return [assets[identifier] for identifier in identifiers if identifier in assets]
+
     async def list_by_owner(
         self,
         owner_id: OwnerId,
