@@ -23,22 +23,29 @@ def main() -> None:
                 )
             )
     env = root / "infrastructure" / "compose" / ".env"
-    if not env.exists():
-        values = {
-            name: secrets.token_urlsafe(32)
-            for name in (
-                "AUTH_DB_PASSWORD",
-                "ASSET_DB_PASSWORD",
-                "RABBITMQ_PASSWORD",
-                "VALKEY_PASSWORD",
-                "S3_SECRET_KEY",
-                "WORKER_TOKEN",
-            )
-        }
-        with env.open("x", encoding="utf-8") as target:
-            target.write(
-                "\n".join(f"{name}={value}" for name, value in values.items()) + "\n"
-            )
+    existing = env.read_text(encoding="utf-8") if env.exists() else ""
+    names = {
+        line.partition("=")[0].strip() for line in existing.splitlines() if "=" in line
+    }
+    values = {
+        name: secrets.token_urlsafe(32)
+        for name in (
+            "AUTH_DB_PASSWORD",
+            "ASSET_DB_PASSWORD",
+            "RABBITMQ_PASSWORD",
+            "VALKEY_PASSWORD",
+            "S3_SECRET_KEY",
+            "WORKER_TOKEN",
+            "ELASTIC_PASSWORD",
+            "WEED_ADMIN_UI_PASSWORD",
+        )
+        if name not in names
+    }
+    with env.open("a", encoding="utf-8") as target:
+        target.write(
+            ("\n" if existing and not existing.endswith("\n") else "")
+            + "".join(f"{name}={value}\n" for name, value in values.items())
+        )
 
 
 if __name__ == "__main__":

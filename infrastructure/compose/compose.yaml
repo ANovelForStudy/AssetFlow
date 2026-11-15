@@ -21,9 +21,29 @@ x-asset-environment: &asset-environment
     ASSET_S3_BUCKET: assetflow-assets
     ASSET_AUTH_URL: http://auth-service:8000
     ASSET_WORKER_TOKEN: ${WORKER_TOKEN:?Run bootstrap}
+    ASSET_SEARCH_URL: http://elasticsearch:9200
+    ASSET_SEARCH_PASSWORD: ${ELASTIC_PASSWORD:?Run utilites/bootstrap.py}
 
 services:
+    elasticsearch:
+        restart: unless-stopped
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+        environment:
+            discovery.type: single-node
+            xpack.security.enabled: "true"
+            xpack.security.http.ssl.enabled: "false"
+            ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+            ES_JAVA_OPTS: -Xms512m -Xmx512m
+        mem_limit: 1536m
+        volumes: [search_data:/usr/share/elasticsearch/data]
+        healthcheck:
+            test: [CMD-SHELL, 'curl -fsS -u "elastic:$$ELASTIC_PASSWORD" http://localhost:9200/_cluster/health > /dev/null']
+            interval: 10s
+            retries: 30
+            start_period: 30s
+
     auth-db:
+        restart: unless-stopped
         image: postgres:17-alpine
         environment:
             POSTGRES_DB: auth
@@ -34,7 +54,9 @@ services:
             test: [CMD-SHELL, "pg_isready -U auth -d auth"]
             interval: 5s
             retries: 20
+
     asset-db:
+        restart: unless-stopped
         image: postgres:17-alpine
         environment:
             POSTGRES_DB: assets
@@ -45,7 +67,9 @@ services:
             test: [CMD-SHELL, "pg_isready -U assets -d assets"]
             interval: 5s
             retries: 20
+
     rabbitmq:
+        restart: unless-stopped
         image: rabbitmq:4-management-alpine
         environment:
             RABBITMQ_DEFAULT_USER: assetflow
@@ -56,7 +80,9 @@ services:
             test: [CMD, rabbitmq-diagnostics, -q, ping]
             interval: 5s
             retries: 20
+
     valkey:
+        restart: unless-stopped
         image: valkey/valkey:8-alpine
         command: [valkey-server, /etc/valkey/valkey.conf, --requirepass, "${VALKEY_PASSWORD}"]
         environment:
@@ -68,7 +94,9 @@ services:
             test: [CMD, valkey-cli, ping]
             interval: 5s
             retries: 20
+
     object-storage:
+        restart: unless-stopped
         image: chrislusf/seaweedfs:4.53
         command: [mini, "-dir=/data"]
         ports:
@@ -85,12 +113,14 @@ services:
             interval: 5s
             retries: 20
             start_period: 15s
+
     auth-migrate:
         build: ../../auth-service
         environment: *auth-environment
         command: [sh, -c, "alembic upgrade head && python -m src.setup.bootstrap"]
         depends_on:
             auth-db: { condition: service_healthy }
+
     auth-service:
         build: ../../auth-service
         environment: *auth-environment
@@ -111,6 +141,7 @@ services:
         restart: unless-stopped
         deploy:
             replicas: 2
+
     asset-service:
         build: ../../asset-service
         environment: *asset-environment
@@ -130,6 +161,7 @@ services:
             interval: 10s
             retries: 15
         restart: unless-stopped
+
     worker-service:
         build: ../../worker-service
         environment:
@@ -145,6 +177,7 @@ services:
         restart: unless-stopped
         deploy:
             replicas: 4
+
     gateway:
         build:
             context: ../../frontend
@@ -163,3 +196,4 @@ volumes:
     rabbit_data:
     valkey_data:
     seaweed_data:
+    search_data:
