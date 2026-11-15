@@ -24,11 +24,13 @@ from src.presentation.http.session.me.endpoint import router as me
 from src.presentation.http.session.register.endpoint import router as register
 from src.presentation.http.users.assign.endpoint import router as assign
 from src.presentation.http.users.listing.endpoint import router as users
+from src.presentation.telemetry import TelemetryMiddleware
 from src.setup.lifespan import lifespan
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="AssetFlow Identity", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(TelemetryMiddleware)
     app.include_router(health)
     for provider_router in (providers, start, callback):
         app.include_router(provider_router)

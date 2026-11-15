@@ -15,6 +15,7 @@ from src.contexts.user.infrastructure.adapters.security.argon2_password_hasher i
 )
 from src.infrastructure.security.browser import BrowserSessions
 from src.infrastructure.security.jwt import JWTSigner
+from src.infrastructure.telemetry import start_telemetry
 from src.setup.logging import configure_logging
 from src.setup.runtime import Runtime
 from src.setup.settings import Settings
@@ -23,6 +24,7 @@ from src.setup.settings import Settings
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     configure_logging()
+    telemetry = start_telemetry("auth-service")
     settings = Settings()  # type: ignore[call-arg]  # Environment-backed settings.
     engine = create_async_engine(
         settings.database_url.get_secret_value(), pool_pre_ping=True
@@ -47,3 +49,5 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await valkey.aclose()
         await engine.dispose()
         logger.info("Authentication service stopped")
+        if telemetry is not None:
+            await asyncio.to_thread(telemetry.close)
