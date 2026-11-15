@@ -98,6 +98,22 @@ def main() -> None:
         ) as other:
             authenticate(other)
             assert other.get(f"/api/assets/{asset_id}").status_code == 403
+            assert other.delete(f"/api/assets/{asset_id}").status_code == 403
+            matches = other.get("/api/assets", params={"query": "smoke"})
+            matches.raise_for_status()
+            assert not matches.json()
+        for _ in range(30):
+            matches = client.get("/api/assets", params={"query": "smo"})
+            matches.raise_for_status()
+            if any(item["id"] == asset_id for item in matches.json()):
+                break
+            time.sleep(1)
+        else:
+            raise AssertionError("Uploaded asset never appeared in search")
+        assert client.delete(f"/api/assets/{asset_id}").status_code == 204
+        assert client.get(f"/api/assets/{asset_id}").status_code == 404
+        assert client.get(f"/api/assets/{asset_id}/content").status_code == 404
+        assert not client.get("/api/assets", params={"query": "smoke"}).json()
         response = client.post(
             "/api/auth/oauth/token",
             data={"grant_type": "refresh_token", "client_id": "assetflow-web"},
@@ -122,7 +138,7 @@ def main() -> None:
             == 401
         )
     print(
-        "PASS: registration, PKCE, code replay, RBAC, upload, processing, download, ownership, refresh reuse"
+        "PASS: registration, PKCE, code replay, RBAC, upload, processing, download, ownership, search, deletion, refresh reuse"
     )
 
 
