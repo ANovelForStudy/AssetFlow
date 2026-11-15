@@ -1,9 +1,10 @@
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineNuxtConfig({
+  ssr: false,
   srcDir: ".",
   compatibilityDate: "2025-07-15",
-  devtools: { enabled: true },
+  devtools: { enabled: false },
   css: ["~/assets/css/main.css"],
   modules: [
     "@nuxtjs/i18n",
@@ -15,7 +16,14 @@ export default defineNuxtConfig({
     plugins: [tailwindcss()],
     // Zod 3 is CommonJS. Bundling it avoids Bun's SSR named-export interop edge case.
     ssr: { noExternal: ["zod", "vee-validate", "@vee-validate/zod"] },
-    optimizeDeps: { include: ["zod", "vee-validate", "@vee-validate/zod", "@tanstack/vue-query"] },
+    optimizeDeps: {
+      include: [
+        "zod",
+        "vee-validate",
+        "@vee-validate/zod",
+        "@tanstack/vue-query",
+      ],
+    },
   },
   colorMode: {
     classSuffix: "",
@@ -26,12 +34,13 @@ export default defineNuxtConfig({
     defaultLocale: "en",
     strategy: "no_prefix",
     langDir: "locales",
-    locales: [{ code: "en", language: "en-US", name: "English", file: "en.json" }],
+    locales: [
+      { code: "en", language: "en-US", name: "English", file: "en.json" },
+    ],
   },
   runtimeConfig: {
     public: {
       apiBaseUrl: "",
-      useMockApi: true,
     },
   },
   typescript: { strict: true },

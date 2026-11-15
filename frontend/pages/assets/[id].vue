@@ -1,8 +1,75 @@
 <script setup lang="ts">
-import { ArrowLeft, Download, FileText } from "@lucide/vue";
-import { mockAssetsRepository } from "~/repositories/assets.repository";
-const route = useRoute(); const asset = await mockAssetsRepository.getById(String(route.params.id));
-if (!asset) throw createError({ statusCode: 404, statusMessage: "Asset not found" });
-const { t } = useI18n(); const formatSize = (size: number) => `${(size / 1_000_000).toFixed(1)} MB`;
+import { useQuery } from "@tanstack/vue-query";
+import type { AssetResponse } from "~/repositories/assets.http";
+const route = useRoute();
+const api = useApi();
+const error = ref("");
+const id = String(route.params.id);
+const { data: asset } = useQuery({
+  queryKey: ["asset", id],
+  queryFn: () => api<AssetResponse>(`/api/assets/${id}`),
+  refetchInterval: 3_000,
+});
+async function download(): Promise<void> {
+  try {
+    const blob = await api<Blob>(`/api/assets/${id}/content`, {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = asset.value?.original_filename ?? "download";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  } catch {
+    error.value = "Download failed. Please try again.";
+  }
+}
 </script>
-<template><div class="px-5 py-8 lg:px-10"><NuxtLink to="/assets" class="inline-flex items-center gap-2 text-sm text-[var(--muted)]"><ArrowLeft class="size-4" />Back to library</NuxtLink><div class="mt-6 grid gap-7 xl:grid-cols-[minmax(0,1fr)_320px]"><section class="overflow-hidden rounded-2xl border bg-[var(--surface)]"><div class="grid aspect-video place-items-center bg-slate-100"><img v-if="asset.type === 'image'" :src="asset.preview" :alt="asset.name" class="size-full object-contain" /><FileText v-else class="size-20 text-rose-500" /></div></section><aside class="rounded-2xl border bg-[var(--surface)] p-6"><div class="flex items-start justify-between gap-3"><div><p class="text-xs font-medium uppercase tracking-wide text-indigo-600">{{ asset.type }}</p><h1 class="mt-1 break-all text-lg font-semibold">{{ asset.name }}</h1></div><AssetStatusBadge :status="asset.status" /></div><button class="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Download class="size-4" />{{ t('detail.download') }}</button><div class="mt-7 border-t pt-5"><h2 class="font-medium">{{ t('detail.metadata') }}</h2><dl class="mt-4 space-y-4 text-sm"><div class="flex justify-between gap-4"><dt class="text-[var(--muted)]">{{ t('detail.type') }}</dt><dd>{{ asset.mimeType }}</dd></div><div class="flex justify-between gap-4"><dt class="text-[var(--muted)]">{{ t('detail.size') }}</dt><dd>{{ formatSize(asset.size) }}</dd></div><div class="flex justify-between gap-4"><dt class="text-[var(--muted)]">Dimensions</dt><dd>{{ asset.dimensions }}</dd></div><div class="flex justify-between gap-4"><dt class="text-[var(--muted)]">{{ t('detail.owner') }}</dt><dd>{{ asset.owner }}</dd></div></dl></div></aside></div></div></template>
+<template>
+  <section class="p-6 lg:p-10">
+    <NuxtLink to="/assets" class="text-sm text-indigo-500"
+      >← Back to library</NuxtLink
+    >
+    <div v-if="asset" class="mt-8 grid gap-10 lg:grid-cols-2">
+      <div class="aspect-square rounded-2xl bg-slate-100 p-10">
+        <AssetPreview
+          :id="id"
+          :ready="asset.status === 'ready'"
+          :name="asset.original_filename"
+        />
+      </div>
+      <div>
+        <AssetStatusBadge :status="asset.status" />
+        <h1 class="mt-5 break-words text-3xl font-semibold">
+          {{ asset.original_filename }}
+        </h1>
+        <dl class="mt-8 space-y-4 text-sm">
+          <div>
+            <dt class="text-slate-400">File type</dt>
+            <dd>{{ asset.content_type }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Size</dt>
+            <dd>{{ (asset.size_bytes / 1_000_000).toFixed(2) }} MB</dd>
+          </div>
+          <div>
+            <dt class="text-slate-400">Uploaded</dt>
+            <dd>{{ new Date(asset.created_at).toLocaleString() }}</dd>
+          </div>
+        </dl>
+        <p v-if="asset.processing_error" class="mt-5 text-sm text-rose-600">
+          {{ asset.processing_error }}
+        </p>
+        <button
+          class="mt-8 rounded-xl bg-indigo-600 px-6 py-3 text-sm text-white"
+          @click="download"
+        >
+          Download original
+        </button>
+        <p v-if="error" role="alert" class="mt-4 text-rose-600">{{ error }}</p>
+      </div>
+    </div>
+    <p v-else class="mt-8">Loading asset…</p>
+  </section>
+</template>

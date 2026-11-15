@@ -1,5 +1,69 @@
 <script setup lang="ts">
-import { Grid2X2, List, Plus, SlidersHorizontal } from "@lucide/vue";
-const { t } = useI18n(); const search = ref(""); const dialogOpen = ref(false); const { data: assets, isPending } = useAssets(search);
+import { Plus, Search } from "@lucide/vue";
+const session = useSession();
+const search = ref("");
+const dialogOpen = ref(false);
+const { data: assets, isPending, error } = useAssets(search);
 </script>
-<template><div class="px-5 py-8 lg:px-10"><div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p class="text-sm font-medium text-indigo-600">{{ t('assets.all') }}</p><h1 class="mt-1 text-2xl font-semibold tracking-tight">{{ t('assets.title') }}</h1><p class="mt-2 text-sm text-[var(--muted)]">{{ t('assets.subtitle') }}</p></div><button class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white" @click="dialogOpen = true"><Plus class="size-4" />{{ t('header.upload') }}</button></div><div class="mt-8 flex items-center justify-between border-y py-3"><div class="flex gap-2"><button class="rounded-md bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700">{{ t('assets.all') }}</button><button class="rounded-md px-3 py-1.5 text-sm text-[var(--muted)]">{{ t('assets.recent') }}</button></div><div class="flex gap-2"><button class="rounded-md border p-2" aria-label="Filters"><SlidersHorizontal class="size-4" /></button><button class="rounded-md border bg-[var(--surface)] p-2" aria-label="Grid view"><Grid2X2 class="size-4" /></button><button class="rounded-md border p-2" aria-label="List view"><List class="size-4" /></button></div></div><div class="mt-6 md:hidden"><AssetSearch v-model="search" /></div><div v-if="isPending" class="mt-10 text-sm text-[var(--muted)]">Loading library…</div><div v-else-if="assets?.length" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"><AssetCard v-for="asset in assets" :key="asset.id" :asset="asset" /></div><div v-else class="mt-14 rounded-xl border border-dashed p-12 text-center text-sm text-[var(--muted)]">{{ t('assets.empty') }}</div><UploadDialog v-model="dialogOpen" /></div></template>
+<template>
+  <section class="px-6 py-10 lg:px-10">
+    <div class="flex flex-wrap items-end justify-between gap-5">
+      <div>
+        <p
+          class="text-xs font-medium uppercase tracking-widest text-indigo-500"
+        >
+          Your digital workspace
+        </p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-tight">
+          Asset library<span class="ml-3 text-lg text-slate-400">{{
+            assets?.length ?? 0
+          }}</span>
+        </h1>
+        <p class="mt-3 text-sm text-slate-500">
+          Everything you need, ready for what comes next.
+        </p>
+      </div>
+      <button
+        v-if="session.can('assets:upload')"
+        class="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-medium text-white"
+        @click="dialogOpen = true"
+      >
+        <Plus class="size-4" />Upload files
+      </button>
+    </div>
+    <div
+      class="my-8 flex items-center gap-3 rounded-xl border bg-[var(--surface)] px-4 py-3 sm:max-w-md"
+    >
+      <Search class="size-4 text-slate-400" /><input
+        v-model="search"
+        aria-label="Search assets"
+        placeholder="Search by filename…"
+        class="w-full bg-transparent text-sm outline-none"
+      />
+    </div>
+    <p v-if="error" role="alert" class="text-rose-600">
+      Unable to load your library. Please try again.
+    </p>
+    <p v-else-if="isPending" class="text-sm text-slate-400">
+      Loading your library…
+    </p>
+    <div
+      v-else-if="assets?.length"
+      class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+    >
+      <AssetCard v-for="asset in assets" :key="asset.id" :asset="asset" />
+    </div>
+    <div v-else class="rounded-2xl border border-dashed py-24 text-center">
+      <p class="text-4xl text-indigo-300">◇</p>
+      <h2 class="mt-5 font-medium">A little space for your next big idea</h2>
+      <p class="mt-2 text-sm text-slate-400">
+        {{
+          search
+            ? "No files match your search."
+            : "Upload your first image or document to get started."
+        }}
+      </p>
+    </div>
+    <UploadDialog v-model="dialogOpen" />
+  </section>
+</template>

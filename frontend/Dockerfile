@@ -18,6 +18,14 @@ FROM dependencies AS builder
 COPY . .
 RUN bun run build
 
+FROM dependencies AS static
+COPY . .
+RUN bun --bun node_modules/nuxt/bin/nuxt.mjs generate
+
+FROM nginxinc/nginx-unprivileged:1.28-alpine AS gateway
+COPY --from=static /app/.output/public /usr/share/nginx/html
+EXPOSE 8080
+
 FROM oven/bun:1.4.4-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \

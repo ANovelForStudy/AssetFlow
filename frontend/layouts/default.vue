@@ -1,21 +1,73 @@
 <script setup lang="ts">
-import { Archive, Bell, FolderOpen, LayoutGrid, Moon, Settings, Sun } from "@lucide/vue";
-const { t } = useI18n();
+import { LayoutGrid, LogOut, Shield, Moon, Sun } from "@lucide/vue";
+const session = useSession();
 const colorMode = useColorMode();
-const nav = [
-  { label: "nav.assets", icon: LayoutGrid, to: "/assets" },
-  { label: "nav.shared", icon: FolderOpen, to: "/shared" },
-  { label: "nav.activity", icon: Archive, to: "/activity" },
-];
 </script>
-
 <template>
   <div class="min-h-screen bg-[var(--background)]">
-    <aside class="fixed inset-y-0 z-20 hidden w-64 border-r bg-[var(--surface)] p-5 lg:block">
-      <NuxtLink to="/assets" class="mb-10 flex items-center gap-3 text-lg font-semibold"><span class="grid size-9 place-items-center rounded-xl bg-indigo-600 text-white">A</span>{{ t('brand') }}</NuxtLink>
-      <nav class="space-y-1"><NuxtLink v-for="item in nav" :key="item.to" :to="item.to" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--muted)] transition hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white" active-class="!bg-indigo-50 !text-indigo-700 dark:!bg-indigo-950 dark:!text-indigo-200"><component :is="item.icon" class="size-4" />{{ t(item.label) }}</NuxtLink></nav>
-      <div class="absolute inset-x-5 bottom-5 border-t pt-4"><NuxtLink to="/settings" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--muted)]"><Settings class="size-4" />{{ t('nav.settings') }}</NuxtLink><button class="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--muted)]" @click="colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'"><Sun v-if="colorMode.value === 'dark'" class="size-4" /><Moon v-else class="size-4" />Theme</button></div>
+    <aside
+      class="fixed inset-y-0 hidden w-60 flex-col border-r bg-[var(--surface)] p-6 lg:flex"
+    >
+      <NuxtLink to="/assets" class="mb-12 text-xl font-semibold tracking-tight"
+        ><span class="mr-2 text-indigo-600">◈</span>AssetFlow</NuxtLink
+      >
+      <p
+        class="mb-3 text-[10px] font-semibold uppercase tracking-[.2em] text-slate-400"
+      >
+        Workspace
+      </p>
+      <NuxtLink
+        to="/assets"
+        class="flex items-center gap-3 rounded-xl p-3 text-sm"
+        active-class="bg-indigo-50 text-indigo-700"
+        ><LayoutGrid class="size-4" />Asset library</NuxtLink
+      ><NuxtLink
+        v-if="session.can('roles:read') || session.can('users:read')"
+        to="/settings"
+        class="mt-2 flex items-center gap-3 rounded-xl p-3 text-sm"
+        active-class="bg-indigo-50 text-indigo-700"
+        ><Shield class="size-4" />Access control</NuxtLink
+      >
+      <div
+        class="mt-auto rounded-xl bg-indigo-50 p-4 text-xs leading-relaxed text-indigo-800"
+      >
+        One organized place for every file.<br /><span class="text-indigo-400"
+          >Originals stay private.</span
+        >
+      </div>
     </aside>
-    <main class="lg:pl-64"><header class="sticky top-0 z-10 flex h-20 items-center justify-between border-b bg-[color:var(--background)]/90 px-5 backdrop-blur lg:px-10"><AssetSearch /><div class="flex items-center gap-3"><button aria-label="Notifications" class="grid size-9 place-items-center rounded-lg border bg-[var(--surface)]"><Bell class="size-4" /></button><div class="grid size-9 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">AM</div></div></header><slot /></main>
+    <main class="lg:pl-60">
+      <header
+        class="flex h-20 items-center justify-between border-b px-6 lg:px-10"
+      >
+        <NuxtLink to="/assets" class="text-sm font-medium"
+          >AssetFlow
+          <span class="ml-2 text-slate-400">/ Workspace</span></NuxtLink
+        >
+        <div class="flex items-center gap-4">
+          <NuxtLink
+            v-if="session.can('roles:read')"
+            to="/settings"
+            class="text-sm lg:hidden"
+            >Access</NuxtLink
+          ><button
+            aria-label="Toggle theme"
+            @click="
+              colorMode.preference =
+                colorMode.value === 'dark' ? 'light' : 'dark'
+            "
+          >
+            <Sun v-if="colorMode.value === 'dark'" class="size-4" /><Moon
+              v-else
+              class="size-4"
+            /></button
+          ><span class="text-sm">{{ session.user.value?.username }}</span
+          ><button aria-label="Sign out" @click="session.logout">
+            <LogOut class="size-4" />
+          </button>
+        </div>
+      </header>
+      <slot />
+    </main>
   </div>
 </template>

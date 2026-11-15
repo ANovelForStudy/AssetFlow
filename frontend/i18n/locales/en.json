@@ -1,9 +1,46 @@
 {
   "brand": "AssetFlow",
-  "nav": { "assets": "My assets", "shared": "Shared with me", "activity": "Activity", "settings": "Settings" },
+  "nav": {
+    "assets": "My assets",
+    "shared": "Shared with me",
+    "activity": "Activity",
+    "settings": "Settings"
+  },
   "header": { "search": "Search assets", "upload": "Upload files" },
-  "assets": { "title": "Your asset library", "subtitle": "Organize originals, previews, and document metadata in one place.", "all": "All assets", "ready": "Ready", "processing": "Processing", "failed": "Needs attention", "recent": "Recently added", "empty": "No matching assets" },
-  "upload": { "title": "Upload assets", "hint": "Drop files here or browse your device", "supported": "PNG, JPG, PDF up to 25 MB", "action": "Choose files", "cancel": "Cancel", "complete": "Add to library" },
-  "detail": { "overview": "Overview", "metadata": "Metadata", "download": "Download original", "open": "Open preview", "size": "Size", "type": "Type", "owner": "Owner", "created": "Created", "status": "Status" },
-  "auth": { "welcome": "Welcome back", "signIn": "Sign in to manage your team’s digital assets.", "email": "Work email", "password": "Password", "submit": "Sign in", "demo": "Demo mode — no account is required." }
+  "assets": {
+    "title": "Your asset library",
+    "subtitle": "Organize originals, previews, and document metadata in one place.",
+    "all": "All assets",
+    "ready": "Ready",
+    "processing": "Processing",
+    "failed": "Needs attention",
+    "recent": "Recently added",
+    "empty": "No matching assets"
+  },
+  "upload": {
+    "title": "Upload assets",
+    "hint": "Browse files on your device",
+    "supported": "PNG, JPG, WebP, GIF, PDF and text · up to 20 MiB",
+    "action": "Choose files",
+    "cancel": "Cancel",
+    "complete": "Add to library"
+  },
+  "detail": {
+    "overview": "Overview",
+    "metadata": "Metadata",
+    "download": "Download original",
+    "open": "Open preview",
+    "size": "Size",
+    "type": "Type",
+    "owner": "Owner",
+    "created": "Created",
+    "status": "Status"
+  },
+  "auth": {
+    "welcome": "Welcome back",
+    "signIn": "Sign in to manage your team’s digital assets.",
+    "email": "Work email",
+    "password": "Password",
+    "submit": "Sign in"
+  }
 }

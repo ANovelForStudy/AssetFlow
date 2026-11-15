@@ -1,14 +1,41 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { mockAssetsRepository } from "~/repositories/assets.repository";
+import { mapAsset, type AssetResponse } from "~/repositories/assets.http";
 
 export function useAssets(search: Ref<string>) {
-  return useQuery({ queryKey: ["assets", search], queryFn: () => mockAssetsRepository.list(search.value) });
+  const api = useApi();
+  return useQuery({
+    queryKey: ["assets", search],
+    queryFn: async () => {
+      const assets = await api<AssetResponse[]>("/api/assets?limit=100");
+      return assets
+        .map(mapAsset)
+        .filter((asset) =>
+          asset.name.toLowerCase().includes(search.value.toLowerCase()),
+        );
+    },
+    refetchInterval: 3_000,
+  });
 }
 
 export function useUploadAssets() {
   const client = useQueryClient();
+  const api = useApi();
   return useMutation({
-    mutationFn: (files: File[]) => mockAssetsRepository.upload(files),
+    mutationFn: async (files: File[]) => {
+      const result = [];
+      for (const file of files)
+        result.push(
+          await api<AssetResponse>(
+            `/api/assets?filename=${encodeURIComponent(file.name)}`,
+            {
+              method: "POST",
+              body: file,
+              headers: { "Content-Type": file.type },
+            },
+          ),
+        );
+      return result.map(mapAsset);
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: ["assets"] }),
   });
 }

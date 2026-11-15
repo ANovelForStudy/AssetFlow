@@ -1,24 +1,25 @@
 # AssetFlow frontend
 
-Nuxt 4 dashboard prototype for AssetFlow. It uses a mock repository by design, so it can demonstrate the user experience before the backend contracts are final.
+Nuxt 4, Vue, Tailwind CSS and TanStack Query provide the authenticated asset library and role administration interface. Product flows use the real API through the same-origin Nginx gateway.
 
 ## Run locally
 
 ```bash
-bun install
-bun run dev
+docker compose -f ../infrastructure/compose/compose.yaml up -d --build
 ```
 
-Open `http://localhost:3000/assets`.
+Open `http://localhost:8080`. Follow the [repository guide](../README.md) to generate local secrets and provision an administrator first.
 
 ## Checks
 
 ```bash
-bun run test
-bun run typecheck
-docker compose --profile checks run --rm frontend-checks
+bun install --frozen-lockfile
+bun --bun node_modules/nuxt/bin/nuxt.mjs prepare
+bun --bun node_modules/vitest/vitest.mjs run
+bun --bun node_modules/nuxt/bin/nuxt.mjs typecheck
+bun run format:check
 ```
 
 ## Architecture
 
-`repositories/assets.repository.ts` is the single mock boundary. Replace it with an HTTP implementation that calls the API Gateway after its OpenAPI contract is available. Translation messages live in `i18n/locales`, and all visual tokens are CSS custom properties with light and dark theme values.
+`use-session.ts` owns PKCE and the in-memory access token; refresh credentials remain in HttpOnly cookies. `use-api.ts` attaches authorization and retries after refreshing an expired access token. Asset queries use the backend contract in `repositories/assets.http.ts`. UI permissions improve navigation; the API enforces authorization independently. There is no demo login or mock catalogue.
