@@ -21,6 +21,14 @@ docker compose -f infrastructure/compose/compose.yaml exec auth-service python -
 
 Sign in as that administrator to create custom roles and assign roles to users. System roles are protected. An administrator cannot change their own role assignments or remove the last administrator.
 
+For manual role testing, explicitly create three new local accounts with one prompted password:
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml exec auth-service python -m src.setup.bootstrap --demo-prefix demo
+```
+
+This creates `demo.viewer@example.com`, `demo.member@example.com` and `demo.admin@example.com`. Existing identities are never overwritten or promoted; choose a different prefix for another test set. The command is not run automatically on startup and has no default password. Use these accounts only in local development.
+
 ## Components
 
 | Component | Responsibility |
@@ -47,11 +55,22 @@ Cookie-authenticated mutations require matching Origin and CSRF cookie/header va
 | --- | --- |
 | `assets:read` | List and download owned assets and previews |
 | `assets:upload` | Upload a new asset |
+| `assets:delete` | Delete an owned asset and schedule original/preview cleanup |
 | `assets:manage` | Access another owner's asset by its identifier, together with `assets:read` |
 | `users:read` / `users:manage` | List users / assign their roles |
 | `roles:read` / `roles:manage` | List roles / create or edit custom roles |
 
-New users receive `member` (`assets:read`, `assets:upload`). `viewer` grants read access; `admin` grants all implemented permissions. Private files are never exposed through public storage URLs. This version has no sharing or deletion workflow.
+New users receive `member` (`assets:read`, `assets:upload`, `assets:delete`). `viewer` grants read access; `admin` grants all implemented permissions. Sharing is not implemented. Catalogue searches remain scoped to the current owner, including for administrators; management permissions allow access to another owner's asset by identifier.
+
+The interface uses effective permissions, including custom roles, for upload/delete actions and administration. It displays the signed-in roles and refreshes permissions on window focus and every 30 seconds; API authorization is checked on every protected request. Query caches are cleared on logout. A viewer with no uploaded files has an empty library until sharing or an import workflow is added.
+
+### Library and search
+
+Choose large, medium, small or table view, sorting and theme in the library. Preferences are stored per account in this browser; they do not synchronize across devices. Sorting currently applies to the returned page of up to 100 assets.
+
+Elasticsearch provides owner-scoped filename prefix search. It does not search document contents yet. Search updates use a separate PostgreSQL transactional outbox and may take a few seconds to appear. Results are rechecked against PostgreSQL ownership and existence before returning them. The unfiltered library remains available when Elasticsearch is down; search reports temporary unavailability. Existing assets are queued for indexing on startup. Elasticsearch is private to the Docker network, uses a generated password and a 512 MiB heap with a 1.5 GiB container memory limit.
+
+Deletion removes metadata and enqueues binary cleanup atomically. Original and preview objects are deleted asynchronously, with bounded retries and dead-letter parking on persistent failure. A preview generated concurrently with deletion is cleaned up when its callback finds the asset missing. Deleted assets are excluded from API results immediately, even while search cleanup is pending.
 
 ### GitHub and Google
 
@@ -71,7 +90,7 @@ http://localhost:8080/api/auth/providers/github/callback
 http://localhost:8080/api/auth/providers/google/callback
 ```
 
-Recreate auth-service after changing configuration. Provider buttons appear only when both credentials are configured. GitHub uses authorization code with PKCE and requires a verified primary email. Google uses OIDC with signature, issuer, audience, expiry and nonce validation. Existing accounts are **not automatically linked by email**. Provider sign-in requires real credentials and has not been verified against a live provider account in this repository's local smoke test.
+Recreate auth-service after changing configuration. Provider buttons are disabled and marked as not configured until both credentials are present. GitHub uses authorization code with PKCE and requires a verified primary email. Google uses OIDC with signature, issuer, audience, expiry and nonce validation. Existing accounts are **not automatically linked by email**. Provider sign-in requires real credentials and has not been verified against a live provider account in this repository's local smoke test.
 
 Protocol references: [GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps), [Google OIDC](https://developers.google.com/identity/openid-connect/openid-connect), [OAuth security best current practice](https://www.rfc-editor.org/rfc/rfc9700.html).
 
@@ -94,7 +113,7 @@ uv run --project auth-service pytest auth-service/tests/integration -q
 uv run --project auth-service python utilites/smoke.py
 ```
 
-The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, original/preview download, ownership isolation and refresh replay; it creates disposable test accounts and assets in the local deployment.
+The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, original/preview download, ownership isolation, filename search, deletion and refresh replay; it creates disposable test accounts and assets in the local deployment.
 
 Frontend commands, from `frontend/`:
 
