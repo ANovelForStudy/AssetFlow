@@ -86,6 +86,17 @@ def main() -> None:
                 break
             time.sleep(1)
         assert asset["status"] == "ready", asset
+        for _ in range(30):
+            metadata = client.get(f"/api/assets/{asset_id}/metadata")
+            metadata.raise_for_status()
+            if metadata.json() is not None:
+                break
+            time.sleep(1)
+        analysis = metadata.json()
+        assert analysis is not None, "Metadata projection never completed"
+        assert analysis["sha256"] == hashlib.sha256(original).hexdigest()
+        assert analysis["size_bytes"] == len(original)
+        assert analysis["text"]["lines"] == 1
         assert client.get(f"/api/assets/{asset_id}/content").content == original
         preview = client.get(
             f"/api/assets/{asset_id}/content", params={"preview": "true"}
@@ -98,6 +109,7 @@ def main() -> None:
         ) as other:
             authenticate(other)
             assert other.get(f"/api/assets/{asset_id}").status_code == 403
+            assert other.get(f"/api/assets/{asset_id}/metadata").status_code == 403
             assert other.delete(f"/api/assets/{asset_id}").status_code == 403
             matches = other.get("/api/assets", params={"query": "smoke"})
             matches.raise_for_status()
@@ -112,6 +124,7 @@ def main() -> None:
             raise AssertionError("Uploaded asset never appeared in search")
         assert client.delete(f"/api/assets/{asset_id}").status_code == 204
         assert client.get(f"/api/assets/{asset_id}").status_code == 404
+        assert client.get(f"/api/assets/{asset_id}/metadata").status_code == 404
         assert client.get(f"/api/assets/{asset_id}/content").status_code == 404
         assert not client.get("/api/assets", params={"query": "smoke"}).json()
         response = client.post(
@@ -138,7 +151,7 @@ def main() -> None:
             == 401
         )
     print(
-        "PASS: registration, PKCE, code replay, RBAC, upload, processing, download, ownership, search, deletion, refresh reuse"
+        "PASS: registration, PKCE, code replay, RBAC, upload, processing, MongoDB metadata, download, ownership, search, deletion, refresh reuse"
     )
 
 
