@@ -1,8 +1,12 @@
 """HTTP callback adapter for asset-service-owned state transitions."""
 
+from dataclasses import asdict
+
 import httpx
 
+from src.application.analysis import Analysis
 from src.application.errors import AssetRemovedError
+from src.infrastructure.telemetry import carrier
 
 
 class AssetServiceClient:
@@ -17,11 +21,18 @@ class AssetServiceClient:
         """Release the callback connection pool during shutdown."""
         self._client.close()
 
-    def mark_ready(self, *, asset_id: str, preview_object_key: str) -> None:
+    def mark_ready(
+        self, *, asset_id: str, preview_object_key: str, analysis: Analysis | None = None
+    ) -> None:
         """Tell asset-service that a preview was stored successfully."""
         response = self._client.post(
             f"/internal/assets/{asset_id}/processing-result",
-            json={"status": "ready", "preview_object_key": preview_object_key},
+            headers=carrier(),
+            json={
+                "status": "ready",
+                "preview_object_key": preview_object_key,
+                "analysis": asdict(analysis) if analysis is not None else None,
+            },
         )
         if response.status_code == httpx.codes.NOT_FOUND:
             raise AssetRemovedError
@@ -32,6 +43,7 @@ class AssetServiceClient:
         response = self._client.post(
             f"/internal/assets/{asset_id}/processing-result",
             json={"status": "failed", "processing_error": processing_error},
+            headers=carrier(),
         )
         if response.status_code == httpx.codes.NOT_FOUND:
             return

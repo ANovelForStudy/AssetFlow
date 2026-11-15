@@ -6,7 +6,12 @@ from src.application.errors import (
     OriginalMissingError,
     UnsupportedAssetError,
 )
-from src.application.ports import ObjectStorage, PreviewGenerator, ProcessingResults
+from src.application.ports import (
+    MetadataExtractor,
+    ObjectStorage,
+    PreviewGenerator,
+    ProcessingResults,
+)
 
 SUPPORTED_CONTENT_TYPES = {
     "image/jpeg",
@@ -26,10 +31,12 @@ class ProcessAssetInteractor:
         storage: ObjectStorage,
         preview_generator: PreviewGenerator,
         asset_service_client: ProcessingResults,
+        metadata_extractor: MetadataExtractor,
     ) -> None:
         self._storage = storage
         self._preview_generator = preview_generator
         self._asset_service_client = asset_service_client
+        self._metadata_extractor = metadata_extractor
 
     def execute(self, message: ProcessAssetMessage) -> None:
         """Process a supported asset and publish its terminal callback result."""
@@ -70,6 +77,7 @@ class ProcessAssetInteractor:
             self._asset_service_client.mark_ready(
                 asset_id=message.asset_id,
                 preview_object_key=preview_key,
+                analysis=self._metadata_extractor.extract(original, message.content_type),
             )
         except AssetRemovedError:
             self._storage.remove(preview_key)

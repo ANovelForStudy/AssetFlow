@@ -10,11 +10,15 @@ from PIL.Image import DecompressionBombError
 from botocore.exceptions import BotoCoreError, ClientError
 from dishka import make_container
 from loguru import logger
+from opentelemetry import metrics, trace
+from opentelemetry.trace import SpanKind
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from src.application.dto import ProcessAssetMessage
 from src.application.errors import UnsupportedAssetError
 from src.application.process_asset_interactor import ProcessAssetInteractor
 from src.infrastructure.asset_service_client import AssetServiceClient
+from src.infrastructure.telemetry import start_telemetry
 from src.setup.config import Settings
 from src.setup.ioc.providers import WorkerProvider
 from src.setup.logging import configure_logging
@@ -50,6 +54,31 @@ async def publish_for_retry(
 
 
 async def handle_message(
+    message: aio_pika.abc.AbstractIncomingMessage,
+    retry_exchange: aio_pika.abc.AbstractExchange,
+    interactor: ProcessAssetInteractor,
+    asset_service_client: AssetServiceClient,
+) -> None:
+    """Continue the producer trace across a durable RabbitMQ delivery."""
+    headers = {
+        key: value
+        for key, value in message.headers.items()
+        if key in {"traceparent", "tracestate"} and isinstance(value, str)
+    }
+    with trace.get_tracer("assetflow.worker").start_as_current_span(
+        "asset.process",
+        context=TraceContextTextMapPropagator().extract(headers),
+        kind=SpanKind.CONSUMER,
+        record_exception=False,
+        set_status_on_exception=False,
+    ):
+        await _handle_message(message, retry_exchange, interactor, asset_service_client)
+        metrics.get_meter("assetflow.worker").create_counter(
+            "assetflow.worker.deliveries"
+        ).add(1)
+
+
+async def _handle_message(
     message: aio_pika.abc.AbstractIncomingMessage,
     retry_exchange: aio_pika.abc.AbstractExchange,
     interactor: ProcessAssetInteractor,
@@ -165,4 +194,9 @@ async def _consume() -> None:
 def run_worker() -> None:
     """Run the RabbitMQ consumer as the worker-service process."""
     configure_logging()
-    asyncio.run(_consume())
+    telemetry = start_telemetry("worker-service")
+    try:
+        asyncio.run(_consume())
+    finally:
+        if telemetry is not None:
+            telemetry.close()

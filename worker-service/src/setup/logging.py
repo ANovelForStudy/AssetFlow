@@ -3,9 +3,24 @@
 import logging
 import os
 import sys
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from loguru import logger
+from opentelemetry import trace
+
+if TYPE_CHECKING:
+    from loguru import Record
+
+
+def correlate(record: "Record") -> None:
+    """Attach the active trace identifiers without adding request data."""
+    context = trace.get_current_span().get_span_context()
+    record["extra"]["trace_id"] = (
+        format(context.trace_id, "032x") if context.is_valid else None
+    )
+    record["extra"]["span_id"] = (
+        format(context.span_id, "016x") if context.is_valid else None
+    )
 
 
 class InterceptHandler(logging.Handler):
@@ -24,7 +39,7 @@ class InterceptHandler(logging.Handler):
 def configure_logging() -> None:
     """Configure one service sink without logging local variables or secret values."""
     logger.remove()
-    logger.configure(extra={"service": "worker-service"})
+    logger.configure(extra={"service": "worker-service"}, patcher=correlate)
     logger.add(
         sys.stdout,
         serialize=os.getenv("LOG_FORMAT", "json") == "json",

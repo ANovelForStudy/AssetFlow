@@ -19,7 +19,7 @@ def test_delete_removes_original_and_preview_without_processing() -> None:
         operation="delete",
     )
 
-    ProcessAssetInteractor(storage, generator, results).execute(message)
+    ProcessAssetInteractor(storage, generator, results, Mock()).execute(message)
 
     assert storage.remove.call_args_list == [
         call("original"),
@@ -36,7 +36,7 @@ def test_inflight_preview_is_removed_when_asset_has_been_deleted() -> None:
         version=1, asset_id="asset", object_key="original", content_type="text/plain"
     )
 
-    ProcessAssetInteractor(storage, generator, results).execute(message)
+    ProcessAssetInteractor(storage, generator, results, Mock()).execute(message)
 
     storage.upload.assert_called_once()
     storage.remove.assert_called_once_with("previews/asset/thumbnail.webp")
@@ -49,7 +49,7 @@ def test_missing_original_cleans_up_preview_idempotently(attempt: int) -> None:
     message = ProcessAssetMessage(
         version=1, asset_id="asset", object_key="original", content_type="text/plain"
     )
-    interactor = ProcessAssetInteractor(storage, generator, results)
+    interactor = ProcessAssetInteractor(storage, generator, results, Mock())
 
     for _ in range(attempt):
         interactor.execute(message)

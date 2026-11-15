@@ -2,6 +2,14 @@
 
 from typing import Protocol
 
+from src.application.analysis import Analysis
+
+
+class MetadataExtractor(Protocol):
+    def extract(self, source: bytes, media_type: str) -> Analysis:
+        """Extract technical metadata without accessing another service's database."""
+        ...
+
 
 class ObjectStorage(Protocol):
     """Read original objects and persist deterministic processing outputs."""
@@ -34,7 +42,9 @@ class PreviewGenerator(Protocol):
 class ProcessingResults(Protocol):
     """Report processing outcomes to the asset owner service."""
 
-    def mark_ready(self, *, asset_id: str, preview_object_key: str) -> None:
+    def mark_ready(
+        self, *, asset_id: str, preview_object_key: str, analysis: Analysis | None = None
+    ) -> None:
         """Record a successful result idempotently."""
         ...
 

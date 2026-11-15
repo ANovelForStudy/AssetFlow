@@ -6,6 +6,7 @@ from dishka import Provider, Scope, provide
 from mypy_boto3_s3 import S3Client
 
 from src.application.process_asset_interactor import ProcessAssetInteractor
+from src.infrastructure.analysis import MetadataExtractor
 from src.infrastructure.asset_service_client import AssetServiceClient
 from src.infrastructure.image_preview_generator import ImagePreviewGenerator
 from src.infrastructure.object_storage import ObjectStorage
@@ -55,4 +56,6 @@ class WorkerProvider(Provider):
         asset_service_client: AssetServiceClient,
     ) -> ProcessAssetInteractor:
         """Assemble the asset-processing workflow."""
-        return ProcessAssetInteractor(storage, preview_generator, asset_service_client)
+        return ProcessAssetInteractor(
+            storage, preview_generator, asset_service_client, MetadataExtractor()
+        )

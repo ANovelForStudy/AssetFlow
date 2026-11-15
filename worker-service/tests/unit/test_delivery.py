@@ -4,7 +4,12 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
+from src.application.dto import ProcessAssetMessage
+from src.infrastructure.telemetry import carrier
 from src.presentation.rabbitmq.consumer import handle_message, publish_for_retry
 
 if TYPE_CHECKING:
@@ -17,7 +22,8 @@ if TYPE_CHECKING:
 @pytest.mark.asyncio
 async def test_successful_processing_acknowledges_delivery() -> None:
     message = Mock(
-        body=b'{"version":1,"asset_id":"asset","object_key":"key","content_type":"text/plain"}'
+        headers={},
+        body=b'{"version":1,"asset_id":"asset","object_key":"key","content_type":"text/plain"}',
     )
     message.ack = AsyncMock()
     exchange = Mock(publish=AsyncMock())
@@ -33,6 +39,43 @@ async def test_successful_processing_acknowledges_delivery() -> None:
     interactor.execute.assert_called_once()
     message.ack.assert_awaited_once()
     exchange.publish.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_worker_preserves_incoming_trace_in_processing_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = TracerProvider()
+    tracer = provider.get_tracer("test")
+    monkeypatch.setattr(trace, "get_tracer", lambda _name: tracer)
+    with tracer.start_as_current_span("upload") as parent:
+        headers = carrier()
+        expected_trace = parent.get_span_context().trace_id
+    message = Mock(
+        body=b'{"version":1,"asset_id":"asset","object_key":"key","content_type":"text/plain"}',
+        headers=headers,
+        ack=AsyncMock(),
+    )
+    observed: list[int] = []
+
+    def process(_: ProcessAssetMessage) -> None:
+        callback_context = TraceContextTextMapPropagator().extract(carrier())
+        observed.append(
+            trace.get_current_span(callback_context).get_span_context().trace_id
+        )
+
+    interactor = Mock(execute=Mock(side_effect=process))
+
+    await handle_message(
+        cast("AbstractIncomingMessage", message),
+        cast("AbstractExchange", Mock()),
+        cast("ProcessAssetInteractor", interactor),
+        cast("AssetServiceClient", Mock()),
+    )
+
+    assert observed == [expected_trace]
+    message.ack.assert_awaited_once()
+    provider.shutdown()
 
 
 @pytest.mark.asyncio
