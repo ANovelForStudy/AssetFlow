@@ -15,4 +15,6 @@ node_modules/
 .data/
 *.pem
 *.key
-
+.local/
+.playwright-cli/
+output/playwright/
