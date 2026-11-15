@@ -1,12 +1,28 @@
 <script setup lang="ts">
-import { useQuery } from "@tanstack/vue-query";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { AssetResponse } from "~/repositories/assets.http";
 const route = useRoute();
 const api = useApi();
+const cache = useQueryClient();
 const error = ref("");
+const session = useSession();
+const confirmingDelete = ref(false);
+const deleting = ref(false);
+async function removeAsset(): Promise<void> {
+  deleting.value = true;
+  try {
+    await api(`/api/assets/${id}`, { method: "DELETE" });
+    await cache.invalidateQueries({ queryKey: ["assets"] });
+    await navigateTo("/assets");
+  } catch {
+    error.value = "Deletion failed. Please try again.";
+  } finally {
+    deleting.value = false;
+  }
+}
 const id = String(route.params.id);
-const { data: asset } = useQuery({
-  queryKey: ["asset", id],
+const { data: asset, error: loadingError } = useQuery({
+  queryKey: ["asset", computed(() => session.user.value?.id), id],
   queryFn: () => api<AssetResponse>(`/api/assets/${id}`),
   refetchInterval: 3_000,
 });
@@ -67,9 +83,42 @@ async function download(): Promise<void> {
         >
           Download original
         </button>
+        <button
+          v-if="session.can('assets:delete') && !confirmingDelete"
+          class="ml-3 rounded-xl border border-rose-300 px-6 py-3 text-sm text-rose-600"
+          @click="confirmingDelete = true"
+        >
+          Delete asset
+        </button>
+        <div
+          v-if="confirmingDelete"
+          role="alertdialog"
+          aria-label="Confirm asset deletion"
+          class="mt-5 rounded-xl border border-rose-300 p-4"
+        >
+          <p>Delete this asset and its original file permanently?</p>
+          <div class="mt-4 flex gap-4">
+            <button
+              :disabled="deleting"
+              class="rounded-lg bg-rose-600 px-4 py-2 text-white"
+              @click="removeAsset"
+            >
+              {{
+                deleting ? "Deleting…" : "Delete permanently"
+              }}</button><button
+              :disabled="deleting"
+              @click="confirmingDelete = false"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
         <p v-if="error" role="alert" class="mt-4 text-rose-600">{{ error }}</p>
       </div>
     </div>
+    <p v-else-if="loadingError" role="alert" class="mt-8">
+      Asset unavailable or access denied.
+    </p>
     <p v-else class="mt-8">Loading asset…</p>
   </section>
 </template>

@@ -15,14 +15,14 @@ const api = useApi();
 const session = useSession();
 const cache = useQueryClient();
 const { data: roles } = useQuery({
-  queryKey: ["roles"],
+  queryKey: ["roles", computed(() => session.user.value?.id)],
   queryFn: () => api<Role[]>("/api/auth/roles"),
-  enabled: session.can("roles:read"),
+  enabled: computed(() => session.can("roles:read")),
 });
 const { data: users } = useQuery({
-  queryKey: ["users"],
+  queryKey: ["users", computed(() => session.user.value?.id)],
   queryFn: () => api<User[]>("/api/auth/users"),
-  enabled: session.can("users:read"),
+  enabled: computed(() => session.can("users:read")),
 });
 const name = ref("");
 const permissions = ref<string[]>([]);
@@ -31,6 +31,7 @@ const saving = ref(false);
 const catalogue = [
   "assets:read",
   "assets:upload",
+  "assets:delete",
   "assets:manage",
   "users:read",
   "users:manage",
@@ -92,7 +93,7 @@ async function assign(
       {{ error }}
     </p>
     <div class="mt-8 grid gap-8 xl:grid-cols-2">
-      <div>
+      <div v-if="session.can('roles:read')">
         <h2 class="mb-4 font-medium">Roles</h2>
         <div
           v-for="role in roles"
@@ -156,7 +157,7 @@ async function assign(
           </button>
         </form>
       </div>
-      <div>
+      <div v-if="session.can('users:read')">
         <h2 class="mb-4 font-medium">People</h2>
         <div
           v-for="user in users"
@@ -165,6 +166,9 @@ async function assign(
         >
           <h3 class="font-medium">{{ user.username }}</h3>
           <p class="mt-1 text-xs text-slate-400">{{ user.email }}</p>
+          <p class="mt-2 text-xs text-slate-500">
+            {{ user.roles.join(" · ") || "No roles assigned" }}
+          </p>
           <div class="mt-4 flex flex-wrap gap-4">
             <label
               v-for="role in roles"

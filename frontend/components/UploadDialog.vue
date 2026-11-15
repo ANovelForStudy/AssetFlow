@@ -7,16 +7,23 @@ const open = defineModel<boolean>({ default: false });
 const input = ref<HTMLInputElement>();
 const { t } = useI18n();
 const upload = useUploadAssets();
-const { handleSubmit, setFieldValue, errors, values } = useForm({
-  validationSchema: toTypedSchema(uploadSchema),
-  initialValues: { files: [] as File[] },
-});
+const { handleSubmit, setFieldValue, errors, values, submitCount, resetForm } =
+  useForm({
+    validationSchema: toTypedSchema(uploadSchema),
+    initialValues: { files: [] as File[] },
+  });
 const selectFiles = (event: Event) =>
   setFieldValue(
     "files",
     Array.from((event.target as HTMLInputElement).files ?? []),
   );
 const failure = ref("");
+watch(open, (value) => {
+  if (value) {
+    resetForm();
+    failure.value = "";
+  }
+});
 const submit = handleSubmit(async ({ files }) => {
   failure.value = "";
   try {
@@ -72,7 +79,10 @@ const submit = handleSubmit(async ({ files }) => {
           :accept="SUPPORTED_UPLOAD_TYPES.join(',')"
           @change="selectFiles"
         />
-        <p v-if="errors.files" class="mt-2 text-sm text-rose-600">
+        <p
+          v-if="errors.files && (submitCount > 0 || values.files?.length)"
+          class="mt-2 text-sm text-rose-600"
+        >
           {{ errors.files }}
         </p>
         <div class="mt-6 flex justify-end gap-3">

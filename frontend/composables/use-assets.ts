@@ -1,17 +1,28 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/vue-query";
 import { mapAsset, type AssetResponse } from "~/repositories/assets.http";
 
 export function useAssets(search: Ref<string>) {
   const api = useApi();
+  const session = useSession();
+  const debouncedSearch = refDebounced(search, 300);
   return useQuery({
-    queryKey: ["assets", search],
+    queryKey: [
+      "assets",
+      computed(() => session.user.value?.id),
+      debouncedSearch,
+    ],
+    enabled: computed(() => session.can("assets:read")),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const assets = await api<AssetResponse[]>("/api/assets?limit=100");
-      return assets
-        .map(mapAsset)
-        .filter((asset) =>
-          asset.name.toLowerCase().includes(search.value.toLowerCase()),
-        );
+      const assets = await api<AssetResponse[]>(
+        `/api/assets?limit=100&query=${encodeURIComponent(debouncedSearch.value)}`,
+      );
+      return assets.map(mapAsset);
     },
     refetchInterval: 3_000,
   });

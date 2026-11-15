@@ -36,7 +36,7 @@ async function submit(): Promise<void> {
 }
 </script>
 <template>
-  <main class="grid min-h-screen bg-[#f5f6fa] lg:grid-cols-2">
+  <main class="grid min-h-screen bg-[#f5f6fa] text-slate-900 lg:grid-cols-2">
     <section
       class="hidden flex-col justify-between bg-[#15182c] p-14 text-white lg:flex"
     >
@@ -125,14 +125,25 @@ async function submit(): Promise<void> {
             }}
           </button>
         </form>
-        <div v-if="providers?.length" class="mt-5 grid gap-3">
-          <a
-            v-for="provider in providers"
-            :key="provider"
-            :href="`/api/auth/providers/${provider}/start`"
-            class="rounded-xl border bg-white py-3 text-center text-sm font-medium"
-            >Continue with {{ provider === "github" ? "GitHub" : "Google" }}</a
-          >
+        <div class="mt-5 grid gap-3">
+          <template v-for="provider in ['github', 'google']" :key="provider">
+            <a
+              v-if="providers?.includes(provider)"
+              :key="provider"
+              :href="`/api/auth/providers/${provider}/start`"
+              class="rounded-xl border bg-white py-3 text-center text-sm font-medium"
+              >Continue with
+              {{ provider === "github" ? "GitHub" : "Google" }}</a
+            >
+            <button
+              v-else
+              disabled
+              class="rounded-xl border bg-slate-100 py-3 text-center text-sm text-slate-500"
+              :aria-label="`${provider} sign-in is not configured`"
+            >
+              {{ provider === "github" ? "GitHub" : "Google" }} · Not configured
+            </button>
+          </template>
         </div>
         <button
           class="mt-6 w-full text-sm text-slate-500 hover:text-indigo-600"

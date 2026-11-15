@@ -4,6 +4,7 @@ import { can, createPkce } from "~/lib/auth";
 let refreshing: Promise<boolean> | undefined;
 
 export function useSession() {
+  const cache = useNuxtApp().$queryClient;
   const access = useState<string | null>("access", () => null);
   const user = useState<Principal | null>("principal", () => null);
   const loaded = useState("session-loaded", () => false);
@@ -77,7 +78,18 @@ export function useSession() {
     });
     access.value = null;
     user.value = null;
+    cache.clear();
     await navigateTo("/login");
+  }
+  async function refreshPrincipal(): Promise<void> {
+    if (!access.value) return;
+    try {
+      user.value = await $fetch<Principal>("/api/auth/session/me", {
+        headers: { Authorization: `Bearer ${access.value}` },
+      });
+    } catch (error) {
+      if ((error as { status?: number }).status === 401) await restore();
+    }
   }
   return {
     access,
@@ -87,6 +99,7 @@ export function useSession() {
     exchange,
     login,
     logout,
+    refreshPrincipal,
     csrfHeaders,
     beginAuthorization,
     can: (permission: string) => can(user.value, permission),

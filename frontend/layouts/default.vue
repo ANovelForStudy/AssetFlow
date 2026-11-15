@@ -2,6 +2,10 @@
 import { LayoutGrid, LogOut, Shield, Moon, Sun } from "@lucide/vue";
 const session = useSession();
 const colorMode = useColorMode();
+initializePreferences();
+const preferences = usePreferences();
+useIntervalFn(session.refreshPrincipal, 30_000);
+useEventListener(window, "focus", session.refreshPrincipal);
 </script>
 <template>
   <div class="min-h-screen bg-[var(--background)]">
@@ -46,22 +50,25 @@ const colorMode = useColorMode();
         >
         <div class="flex items-center gap-4">
           <NuxtLink
-            v-if="session.can('roles:read')"
+            v-if="session.can('roles:read') || session.can('users:read')"
             to="/settings"
             class="text-sm lg:hidden"
             >Access</NuxtLink
           ><button
             aria-label="Toggle theme"
             @click="
-              colorMode.preference =
-                colorMode.value === 'dark' ? 'light' : 'dark'
+              preferences.theme = colorMode.value === 'dark' ? 'light' : 'dark'
             "
           >
             <Sun v-if="colorMode.value === 'dark'" class="size-4" /><Moon
               v-else
               class="size-4"
             /></button
-          ><span class="text-sm">{{ session.user.value?.username }}</span
+          ><span class="text-sm"
+            >{{ session.user.value?.username
+            }}<span class="ml-2 text-xs text-slate-400">{{
+              session.user.value?.roles.join(" · ")
+            }}</span></span
           ><button aria-label="Sign out" @click="session.logout">
             <LogOut class="size-4" />
           </button>
