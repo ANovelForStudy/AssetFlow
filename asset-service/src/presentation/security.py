@@ -8,6 +8,7 @@ from litestar.status_codes import HTTP_200_OK
 from pydantic import BaseModel, ConfigDict
 
 from src.contexts.asset.application.access import Actor
+from src.infrastructure.telemetry import carrier
 
 if TYPE_CHECKING:
     from litestar import Request
@@ -34,7 +35,7 @@ async def authenticate(
         raise NotAuthorizedException("Bearer token required")
     response = await request.app.state.auth_client.get(
         "/session/me",
-        headers={"Authorization": authorization},
+        headers={"Authorization": authorization, **carrier()},
     )
     if response.status_code != HTTP_200_OK:
         raise NotAuthorizedException("Invalid or revoked access token")

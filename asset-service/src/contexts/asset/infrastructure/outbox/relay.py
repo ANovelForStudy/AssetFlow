@@ -4,6 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 import aio_pika
+import msgspec
 from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -11,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.contexts.asset.infrastructure.outbox.model import OutboxRecord
 
 if TYPE_CHECKING:
+    from aio_pika.abc import HeadersType
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
@@ -44,10 +46,16 @@ async def _connected_relay(
                     .with_for_update(skip_locked=True)
                 )
                 for record in records:
+                    payload = msgspec.json.decode(record.body, type=dict[str, object])
+                    trace_headers = msgspec.convert(
+                        payload.get("trace", {}), type=dict[str, str]
+                    )
+                    headers: HeadersType = dict(trace_headers)
                     await exchange.publish(
                         aio_pika.Message(
                             record.body,
                             message_id=str(record.id),
+                            headers=headers,
                             content_type="application/json",
                             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
                         ),

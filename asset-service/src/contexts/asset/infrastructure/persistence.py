@@ -4,10 +4,13 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
+import msgspec
 from sqlalchemy import DateTime, Integer, String, Uuid, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
+from src.contexts.asset.application.analysis import Analysis
 from src.contexts.asset.domain.entities import Asset
 from src.contexts.asset.domain.value_objects import (
     AssetId,
@@ -18,10 +21,8 @@ from src.contexts.asset.domain.value_objects import (
     OriginalFilename,
     OwnerId,
 )
-
-
-class Base(DeclarativeBase):
-    """Metadata root used by Alembic and SQLAlchemy models."""
+from src.contexts.asset.infrastructure.base import Base
+from src.contexts.asset.infrastructure.metadata.model import MetadataRecord
 
 
 class AssetModel(Base):
@@ -58,9 +59,16 @@ class SQLAlchemyAssetRepository:
         model = await self._session.get(AssetModel, asset_id, with_for_update=True)
         return self._to_domain(model) if model is not None else None
 
-    async def update(self, asset: Asset) -> None:
+    async def update(self, asset: Asset, *, analysis: Analysis | None = None) -> None:
         """Persist a changed aggregate and commit its transaction."""
         await self._session.merge(self._to_model(asset))
+        if analysis is not None:
+            body = msgspec.json.encode(analysis)
+            await self._session.execute(
+                insert(MetadataRecord)
+                .values(asset_id=asset.id, body=body)
+                .on_conflict_do_update(index_elements=["asset_id"], set_={"body": body})
+            )
         await self._session.commit()
 
     async def remove(self, asset: Asset) -> None:

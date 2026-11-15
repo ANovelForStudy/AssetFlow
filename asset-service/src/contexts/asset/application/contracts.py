@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
+from src.contexts.asset.application.analysis import Analysis
 from src.contexts.asset.domain.entities import Asset
 from src.contexts.asset.domain.value_objects import AssetId, OwnerId
 
@@ -26,7 +27,7 @@ class AssetRepository(Protocol):
     ) -> Sequence[Asset]:
         """List a page of assets owned by one user."""
 
-    async def update(self, asset: Asset) -> None:
+    async def update(self, asset: Asset, *, analysis: Analysis | None = None) -> None:
         """Persist an existing asset after a state transition."""
 
     async def remove(self, asset: Asset) -> None:

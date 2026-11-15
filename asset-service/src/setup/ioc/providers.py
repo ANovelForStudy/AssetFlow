@@ -7,6 +7,7 @@ import boto3
 import httpx
 from botocore.config import Config
 from dishka import Provider, Scope, provide
+from pymongo import AsyncMongoClient
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -25,9 +26,11 @@ from src.contexts.asset.application.interactors import (
     RecordProcessingResultInteractor,
     RegisterAssetInteractor,
 )
+from src.contexts.asset.application.metadata import MetadataReader, ReadMetadata
 from src.contexts.asset.application.search import AssetSearch, SearchAssets
 from src.contexts.asset.application.storage import BinaryStorage
 from src.contexts.asset.application.upload import Upload
+from src.contexts.asset.infrastructure.metadata.client import MongoMetadata
 from src.contexts.asset.infrastructure.outbox.publisher import OutboxPublisher
 from src.contexts.asset.infrastructure.persistence import SQLAlchemyAssetRepository
 from src.contexts.asset.infrastructure.search.client import ElasticsearchSearch
@@ -88,6 +91,19 @@ class AssetProvider(Provider):
 
     delete_asset = provide(DeleteAsset, scope=Scope.REQUEST)
     search_assets = provide(SearchAssets, scope=Scope.REQUEST)
+    read_metadata = provide(ReadMetadata, scope=Scope.REQUEST)
+
+    @provide(scope=Scope.APP)
+    async def metadata_client(self, settings: Settings) -> AsyncIterable[MongoMetadata]:
+        """Own the asynchronous client for the private analysis document store."""
+        async with AsyncMongoClient[dict[str, object]](
+            settings.mongo_url, serverSelectionTimeoutMS=5_000
+        ) as client:
+            yield MongoMetadata(client["assetflow"]["analyses"])
+
+    @provide(scope=Scope.APP)
+    def metadata_port(self, store: MongoMetadata) -> MetadataReader:
+        return store
 
     @provide(scope=Scope.APP)
     async def search_client(

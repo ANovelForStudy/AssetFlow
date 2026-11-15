@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
+from src.contexts.asset.application.analysis import Analysis
 from src.contexts.asset.application.contracts import (
     AssetRepository,
     ProcessingTaskPublisher,
@@ -50,6 +51,7 @@ class RecordProcessingResultCommand:
     status: str
     preview_object_key: str | None = None
     processing_error: str | None = None
+    analysis: Analysis | None = None
 
 
 class RegisterAssetInteractor:
@@ -130,20 +132,23 @@ class RecordProcessingResultInteractor:
         if asset.status.value in {"ready", "failed"}:
             return asset
 
+        if command.analysis is not None and (
+            command.status != "ready"
+            or command.analysis.media_type != asset.content_type.value
+            or command.analysis.size_bytes != asset.size.value
+        ):
+            raise ValueError("Analysis does not match the asset")
+
         if command.status == "ready":
-            if asset.status.value == "ready":
-                return asset
             if command.preview_object_key is None:
                 raise ValueError("preview_object_key is required for a ready result")
             asset.mark_ready(ObjectKey(command.preview_object_key))
         elif command.status == "failed":
-            if asset.status.value == "failed":
-                return asset
             if command.processing_error is None:
                 raise ValueError("processing_error is required for a failed result")
             asset.mark_failed(command.processing_error)
         else:
             raise ValueError("status must be ready or failed")
 
-        await self._repository.update(asset)
+        await self._repository.update(asset, analysis=command.analysis)
         return asset

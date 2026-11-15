@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.contexts.asset.infrastructure.persistence import Base
+from src.contexts.asset.infrastructure.base import Base
 
 
 class SearchRecord(Base):

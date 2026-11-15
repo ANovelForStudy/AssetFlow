@@ -8,8 +8,10 @@ import msgspec
 from sqlalchemy.dialects.postgresql import insert
 
 from src.contexts.asset.domain.entities import Asset
+from src.contexts.asset.infrastructure.metadata.model import MetadataRecord
 from src.contexts.asset.infrastructure.outbox.model import OutboxRecord
 from src.contexts.asset.infrastructure.search.model import SearchRecord
+from src.infrastructure.telemetry import carrier
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +28,7 @@ class OutboxPublisher:
     ) -> None:
         body = msgspec.json.encode({
             "version": 1,
+            "trace": carrier(),
             "asset_id": str(asset_id),
             "object_key": object_key,
             "content_type": content_type,
@@ -39,9 +42,15 @@ class OutboxPublisher:
         await self._session.commit()
 
     async def cleanup(self, asset: Asset) -> None:
+        await self._session.execute(
+            insert(MetadataRecord)
+            .values(asset_id=asset.id, body=None)
+            .on_conflict_do_update(index_elements=["asset_id"], set_={"body": None})
+        )
         body = msgspec.json.encode({
             "version": 1,
             "operation": "delete",
+            "trace": carrier(),
             "asset_id": str(asset.id),
             "object_key": asset.object_key.value,
             "content_type": asset.content_type.value,

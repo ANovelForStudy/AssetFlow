@@ -51,6 +51,7 @@ class InternalAssetsController(Controller):
                 status=data.status,
                 preview_object_key=data.preview_object_key,
                 processing_error=data.processing_error,
+                analysis=data.analysis,
             )
         )
         return AssetResponse.from_domain(asset)

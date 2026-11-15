@@ -18,6 +18,7 @@ class Settings:
     worker_token: str
     search_url: str
     search_password: str
+    mongo_url: str
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -31,6 +32,7 @@ class Settings:
             worker_token=os.environ["ASSET_WORKER_TOKEN"],
             search_url=os.environ["ASSET_SEARCH_URL"],
             search_password=os.environ["ASSET_SEARCH_PASSWORD"],
+            mongo_url=os.environ["ASSET_MONGO_URL"],
             database_url=os.getenv(
                 "ASSET_SERVICE_DATABASE_URL",
                 "postgresql+asyncpg://assetflow:assetflow@localhost:5432/assetflow",

@@ -12,8 +12,11 @@ dependencies = [
     "litestar[standard]>=2.19.0",
     "loguru>=0.8.0",
     "msgspec>=0.20.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-sdk>=1.45.2",
     "pydantic-settings>=2.16.3",
     "pyjwt[crypto]>=2.15.1",
+    "pymongo>=4.20.0",
     "sqlalchemy[asyncio]>=2.1.6",
 ]
 
@@ -26,6 +29,7 @@ dev = [
     "pytest-asyncio>=1.4.1",
     "hypothesis>=6.170.13",
     "boto3-stubs[s3]>=1.44.2",
+    "testcontainers[mongodb,postgres]>=4.15.0",
 ]
 
 [tool.pytest.ini_options]
@@ -40,6 +44,6 @@ all = "error"
 # SQLAlchemy's mapped_column intentionally returns MappedColumn[Any]; the declared
 # Mapped[T] is the ORM's supported typing contract, checked by mypy and ty.
 [[tool.ty.overrides]]
-include = ["src/contexts/asset/infrastructure/persistence.py", "src/contexts/asset/infrastructure/outbox/model.py", "src/contexts/asset/infrastructure/search/model.py"]
+include = ["src/contexts/asset/infrastructure/persistence.py", "src/contexts/asset/infrastructure/outbox/model.py", "src/contexts/asset/infrastructure/search/model.py", "src/contexts/asset/infrastructure/metadata/model.py"]
 [tool.ty.overrides.rules]
 unsound-assignment = "ignore"

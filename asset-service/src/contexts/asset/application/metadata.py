@@ -1,0 +1,30 @@
+"""Read analysis through a port after canonical asset authorization."""
+
+from typing import Protocol
+from uuid import UUID
+
+from src.contexts.asset.application.access import Actor
+from src.contexts.asset.application.analysis import Analysis
+from src.contexts.asset.application.contracts import AssetRepository
+from src.contexts.asset.application.interactors import GetAssetInteractor
+
+
+class MetadataUnavailableError(Exception):
+    """The document store is temporarily unavailable."""
+
+
+class MetadataReader(Protocol):
+    async def get(self, asset_id: UUID) -> Analysis | None:
+        """Return an analysis document, or None while its projection is pending."""
+        ...
+
+
+class ReadMetadata:
+    def __init__(self, repository: AssetRepository, reader: MetadataReader) -> None:
+        self._repository = repository
+        self._reader = reader
+
+    async def execute(self, actor: Actor, asset_id: UUID) -> Analysis | None:
+        asset = await GetAssetInteractor(self._repository).execute(asset_id)
+        actor.require_asset(asset, "assets:read")
+        return await self._reader.get(asset_id)
