@@ -14,9 +14,11 @@ from src.contexts.oauth.domain.errors import InvalidGrantError
 from src.contexts.oauth.domain.pkce import challenge
 from src.infrastructure.persistence.administration import AdministrationStore
 from src.infrastructure.persistence.grants import GrantStore
+from src.infrastructure.persistence.identity import IdentityStore
 from src.infrastructure.persistence.models.base import Base
 from src.infrastructure.persistence.models.role import MembershipRecord, RoleRecord
 from src.infrastructure.persistence.models.user import UserRecord
+from src.setup.bootstrap import bootstrap
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_CONTAINER_TESTS") != "1",
@@ -35,8 +37,35 @@ async def database(postgres: str) -> AsyncIterator[async_sessionmaker[AsyncSessi
     engine = create_async_engine(postgres)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-    yield async_sessionmaker(engine, expire_on_commit=False)
-    await engine.dispose()
+    try:
+        yield async_sessionmaker(engine, expire_on_commit=False)
+    finally:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.drop_all)
+        await engine.dispose()
+
+
+@pytest.mark.asyncio()
+@pytest.mark.parametrize("role", ("viewer", "member", "admin"))
+async def test_provisioned_account_has_exactly_requested_role(
+    database: async_sessionmaker[AsyncSession],
+    postgres: str,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+) -> None:
+    email = f"provision-{uuid4().hex}@example.com"
+    monkeypatch.setenv("AUTH_DATABASE_URL", postgres)
+
+    await bootstrap(email, "Local-test-password-123", role=role)
+
+    async with database() as session:
+        store = IdentityStore(session)
+        user = await store.find_by_email(email)
+        assert user is not None
+        principal = await store.principal(user.id)
+        assert principal.roles == (role,)
+    with pytest.raises(ValueError, match="already exists"):
+        await bootstrap(email, "Replacement-password-123", role="admin")
 
 
 @pytest.mark.asyncio()

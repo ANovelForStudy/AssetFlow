@@ -3,6 +3,7 @@
 PERMISSIONS = frozenset({
     "assets:read",
     "assets:upload",
+    "assets:delete",
     "assets:manage",
     "users:read",
     "users:manage",
@@ -11,6 +12,6 @@ PERMISSIONS = frozenset({
 })
 SYSTEM_ROLES = {
     "viewer": frozenset({"assets:read"}),
-    "member": frozenset({"assets:read", "assets:upload"}),
+    "member": frozenset({"assets:read", "assets:upload", "assets:delete"}),
     "admin": PERMISSIONS,
 }
