@@ -2,9 +2,28 @@
 
 AssetFlow is a private media catalogue with asynchronous previews and permission-based access. Upload an image or document, track processing, and retrieve the original or its preview from one browser workspace.
 
+This is a **personal engineering project**, built to explore service boundaries, identity, asynchronous delivery and operating a small distributed system. It is intentionally small in product scope and explicit about its limitations. The goal is reviewable engineering decisions and executable failure scenarios, not a claim of production readiness.
+
+## Why this project exists
+
+A small team needs a searchable place for reference images and documents, with consistent previews and controlled downloads. AssetFlow provides that core workflow: authenticate, upload, process in the background, inspect the catalogue, download and delete. It avoids tying the HTTP request lifetime to image processing. Technical analysis is exposed by an authorized API for future asset inspectors and validation workflows.
+
+For a code review, useful starting points are the refresh-token replay tests, permission-based UI, SQL outboxes, ownership checks on search results, worker retry handling and MongoDB projection. They demonstrate tradeoffs around consistency and security, including where guarantees stop. A real shared company library would additionally need sharing, quotas, audit history and operational hardening; the current catalogue is private per owner.
+
+### Reading map
+
+- [Identity service](auth-service/README.md): OAuth, sessions, JWT and permission administration.
+- [Asset service](asset-service/README.md): authoritative lifecycle, storage and projections.
+- [Worker service](worker-service/README.md): explicit RabbitMQ processing and technical analysis.
+- [Frontend](frontend/README.md): browser authentication, permission-aware views and checks.
+- [Document storage design](docs/document-store.md): MongoDB ownership and consistency.
+- [Observability](docs/observability.md): instrumentation, safe attributes and the next monitoring steps.
+
 ## Run locally
 
 Install Docker with Compose, Python 3.13 and uv. Run from the repository root:
+
+Use Linux containers in Docker Desktop. Allow several GiB of memory for PostgreSQL, Elasticsearch, Kibana, MongoDB and the application replicas; 8 GiB available to Docker is a practical starting allocation, not a measured minimum. Bun is needed only for frontend development outside Docker. All commands below assume the repository root unless stated otherwise.
 
 ```powershell
 uv run --project auth-service python utilites/bootstrap.py
@@ -42,6 +61,34 @@ This creates `demo.viewer@example.com`, `demo.member@example.com` and `demo.admi
 | SeaweedFS | Private local S3 storage for originals and previews |
 | RabbitMQ | Durable processing, delayed retry and dead-letter queues |
 | Valkey | Expiring browser/OAuth transactions and login rate limits |
+| MongoDB Community 8.0 | Versioned, typed technical analysis documents owned by asset-service |
+| Elasticsearch / Kibana 9.5.6 | Filename search projection and administrator exploration UI |
+| OpenTelemetry Collector | Receive application OTLP traces and metrics; initially log batch summaries |
+
+```mermaid
+flowchart LR
+    Browser --> Nginx
+    Nginx --> Auth[auth-service]
+    Nginx --> Assets[asset-service]
+    Auth --> AuthDB[(Auth PostgreSQL)]
+    Auth --> Valkey
+    Assets --> Auth
+    Assets --> AssetDB[(Asset PostgreSQL + outboxes)]
+    Assets --> S3[SeaweedFS S3]
+    AssetDB --> Relay[Asset relays]
+    Relay --> RabbitMQ
+    Relay --> Mongo[(MongoDB analyses)]
+    Relay --> ES[(Elasticsearch)]
+    RabbitMQ --> Worker[worker-service]
+    Worker --> S3
+    Worker -->|authenticated callback| Assets
+    Kibana --> ES
+    Auth -. OTLP .-> Collector
+    Assets -. OTLP .-> Collector
+    Worker -. OTLP .-> Collector
+```
+
+Each application owns its data. Worker has no database credentials. MongoDB and Elasticsearch are accessed only by asset-service and administrative tools, never directly by the frontend. SQL remains authoritative for permissions, ownership and asset existence. The diagram's relays run inside asset-service, not as additional microservices.
 
 One Nginx instance serves the SPA and routes API requests. This deployment does not need a second proxy or a separate gateway control plane. Databases, S3, Valkey and service ports are internal. RabbitMQ management is available on `127.0.0.1:15672` using the generated credentials.
 
@@ -102,7 +149,81 @@ The asset and its processing event are committed in the same PostgreSQL transact
 
 S3 upload precedes the metadata transaction. An interrupted upload/metadata handoff can leave an unreferenced original; automated orphan reconciliation is not implemented. No distributed transaction or SAGA is claimed for that boundary.
 
-Application logs use Loguru JSON with the service name. Nginx logs request IDs, paths and timings without query strings, avoiding OAuth codes in access logs. Collection by Loki/Vector, OTel, Prometheus and Grafana is deferred, as is Kubernetes.
+Application logs use Loguru JSON with service name and active trace/span IDs. Nginx logs request IDs, paths and timings without query strings. OTel exports HTTP spans, worker delivery spans and basic metrics through the Collector. Persistent trace storage, dashboards, Prometheus, Jaeger, Grafana and log shipping remain future work. See [observability](docs/observability.md). Kubernetes is deliberately not configured.
+
+## Technical metadata in MongoDB
+
+Newly processed assets receive a SHA-256 digest, original byte count, MIME type and schema/processor versions. Images add original pixel dimensions, format and mode; UTF-8 text adds character and line counts. PDF currently receives generic metadata only. File contents, EXIF GPS and OCR text are not stored in these documents.
+
+`GET /api/assets/{id}/metadata` requires the same asset read permission and ownership checks as downloads. It returns the typed analysis, `null` while no analysis is available, or `503` if MongoDB cannot be reached. Assets processed before this feature are not automatically reprocessed; re-upload a file to try the new pipeline. The library UI does not yet include an analysis inspector.
+
+The callback commits asset state and a document projection intent in **one PostgreSQL transaction**. A relay upserts MongoDB by asset ID and removes the intent only after success. Deletion stages a null-body cleanup intent. Mongo outages delay projection but do not discard the accepted analysis. This is eventual consistency with at-least-once, idempotent writes, not a cross-database transaction. Detailed reasoning is in [the design note](docs/document-store.md).
+
+MongoDB uses the [official Docker image](https://hub.docker.com/_/mongo). Community Server is **SSPL, source-available, not OSI-approved open source**. The [vendor licensing FAQ](https://www.mongodb.com/legal/licensing/server-side-public-license/faq) distinguishes using MongoDB inside an application from offering MongoDB itself as a service. This local application uses the former model. Redistributing or offering a hosted database service requires its own license assessment. FerretDB was not needed as an image fallback.
+
+## Local administration
+
+| Interface | Address | Login |
+| --- | --- | --- |
+| Application | http://localhost:8080 | Registered or explicitly provisioned account |
+| SeaweedFS administration | http://localhost:12535 | `assetflow` / `WEED_ADMIN_UI_PASSWORD` |
+| RabbitMQ management | http://localhost:15672 | `assetflow` / `RABBITMQ_PASSWORD` |
+| Kibana | http://localhost:5601 | `elastic` / `ELASTIC_PASSWORD` |
+
+Passwords are generated in `infrastructure/compose/.env`; read them locally and do not paste that file into issues or commit it. Admin interfaces bind to loopback. These infrastructure logins are separate from application accounts and expose privileged data; they do not apply the application's per-user filtering.
+
+### Explore Elasticsearch with Kibana
+
+Kibana and Elasticsearch use the same version. The one-shot `kibana-init` service provisions the built-in `kibana_system` password. That identity is for the Kibana server, not browser login. Use `elastic` for this local administrator UI.
+
+Kibana has a 1.5 GiB Node heap and a 2 GiB container limit. Its healthcheck waits for the status API, including first-run migrations.
+
+1. Sign in at http://localhost:5601. Initial startup can take a minute or more.
+2. Open **Discover**, create a data view matching `assetflow-assets-v1`, and choose **no time field**. Upload a file first if the index is not present.
+3. Inspect filename, owner and asset identifiers. This index is not document-content search.
+4. In **Dev Tools**, try:
+
+```http
+GET _cluster/health
+GET assetflow-assets-v1/_mapping
+GET assetflow-assets-v1/_search
+{
+  "size": 10,
+  "query": { "match_all": {} }
+}
+```
+
+Kibana is an exploration and management UI here. Historical cluster monitoring dashboards and a metrics collector for Elasticsearch are not configured by this change.
+
+### Inspect MongoDB
+
+MongoDB has no host port. Enter its shell, then provide the generated application password at the prompt:
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml exec mongodb mongosh assetflow --username assetflow --authenticationDatabase assetflow --password
+```
+
+```javascript
+db.analyses.findOne()
+db.analyses.countDocuments({})
+```
+
+Only asset-service owns this collection. Its application user has `readWrite` on `assetflow`; the separate root password is not given to the application. The initialization script runs only for a new volume. Changing an environment password does not rotate credentials inside an existing MongoDB volume; update the database user deliberately before updating the application's environment.
+
+### Routine operations
+
+```powershell
+docker compose -f infrastructure/compose/compose.yaml ps
+docker compose -f infrastructure/compose/compose.yaml logs --tail 100 asset-service worker-service
+docker compose -f infrastructure/compose/compose.yaml logs --tail 50 otel-collector
+docker compose -f infrastructure/compose/compose.yaml up -d --build
+docker compose -f infrastructure/compose/compose.yaml stop
+docker compose -f infrastructure/compose/compose.yaml start
+```
+
+Use `up -d --build` after code or environment changes; `start` only starts existing containers. Do not delete named volumes to troubleshoot routine failures. Auth migrations run in `auth-migrate`; asset migrations run at asset-service startup. Existing data survives image rebuilds. Schema changes need backward-compatible migration planning before attempting rolling multi-version deployments.
+
+If login works but upload does not, inspect asset-service and worker logs, RabbitMQ queue depth and SeaweedFS health. If search is unavailable, inspect Elasticsearch and the SQL `search_outbox`. If metadata remains null, inspect worker callbacks and `metadata_outbox`; do not manually copy documents between stores. If Kibana fails to start, check `kibana-init` and Elasticsearch health. Collector downtime should not block business requests; export errors are logged and queued telemetry is bounded, so telemetry can be lost.
 
 ## Development and checks
 
@@ -110,10 +231,11 @@ Application logs use Loguru JSON with the service name. Nginx logs request IDs, 
 ./utilites/check.ps1
 $env:RUN_CONTAINER_TESTS = '1'
 uv run --project auth-service pytest auth-service/tests/integration -q
+uv run --project asset-service pytest asset-service/tests/integration -q
 uv run --project auth-service python utilites/smoke.py
 ```
 
-The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, original/preview download, ownership isolation, filename search, deletion and refresh replay; it creates disposable test accounts and assets in the local deployment.
+The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL or MongoDB and are skipped unless `RUN_CONTAINER_TESTS=1`. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, MongoDB metadata, original/preview download, ownership isolation, filename search, deletion and refresh replay. It creates test accounts in the local deployment and deletes its test asset; test accounts remain. Never point it at production.
 
 Frontend commands, from `frontend/`:
 
@@ -126,3 +248,24 @@ bun run format:check
 ```
 
 Local HTTP uses cookies without `Secure`. A deployment outside localhost must configure HTTPS, secure cookies and its own origin/issuer/callback URLs. There is one active signing key; automatic signing-key rotation, email verification, password recovery and MFA are not included in this version.
+
+## Repository and engineering choices
+
+The monorepo contains independently locked Python environments and deployable service images. Application use cases depend on ports; infrastructure adapters implement those ports; composition roots wire dependencies. HTTP endpoint packages separate request/response schemas from orchestration. Domain objects carry lifecycle invariants. The worker duplicates the small versioned wire contract instead of importing another service's internal domain package.
+
+- PostgreSQL owns invariants and transactional intent; MongoDB practices schema-varying technical documents; Elasticsearch is a search projection. For this workload, PostgreSQL JSONB could replace MongoDB with less operational complexity. The separate store is a deliberate learning and extensibility choice.
+- Direct aio-pika keeps acknowledgements, retry queues and publisher confirms visible. There is no Celery task abstraction.
+- SeaweedFS provides local S3 semantics without coupling domain code to its deployment mode.
+- One Nginx provides a sufficient same-origin gateway for three services. A second gateway would currently add configuration without a necessary product capability.
+- Outbox relays address specific dual-write boundaries. No SAGA or exactly-once delivery is claimed. An explicit compensation/reconciliation workflow should be added only with a business process that needs it.
+- Unit tests cover behavior and access boundaries; container tests cover selected real persistence behavior; the smoke test covers the deployed path. They are not load tests or a complete security audit.
+
+## Next useful increments
+
+1. Shared collections with explicit membership, audit trails and retention policies.
+2. An analysis inspector, PDF page rendering/text extraction and metadata filters.
+3. Quotas, malware scanning, upload reconciliation and a controlled retry/reprocess operation.
+4. OTel backends: Jaeger for traces, Prometheus for metrics, Grafana for dashboards, then operational alerts.
+5. Minikube deployment once the local failure and migration workflows are understood.
+
+These are roadmap items, not implemented features. Infrastructure image tags and application lockfiles are explicit; automated update and vulnerability-management workflows remain an operational improvement area.

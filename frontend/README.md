@@ -23,3 +23,22 @@ bun run format:check
 ## Architecture
 
 `use-session.ts` owns PKCE and the in-memory access token; refresh credentials remain in HttpOnly cookies. `use-api.ts` attaches authorization and retries after refreshing an expired access token. Asset queries use the backend contract in `repositories/assets.http.ts`. UI permissions improve navigation; the API enforces authorization independently. There is no demo login or mock catalogue.
+
+## User journeys
+
+- Login and registration use the same-origin identity API. GitHub and Google buttons reflect provider configuration; real provider credentials are needed to activate them.
+- The library offers three card sizes and a table, theme and sort preferences stored per user in this browser. Preferences do not synchronize across devices.
+- Search debounces input and preserves previous results during refetch. Elasticsearch searches filenames, not file contents.
+- Upload and delete actions depend on effective permissions. Role labels are informational; custom roles work through their permissions rather than hard-coded role names.
+- Administration appears only with the relevant user/role permissions. Session permissions refresh on focus and periodically; query caches clear on logout.
+- Asset statuses are displayed in uppercase; server values remain lowercase in the contract.
+
+Use the root guide's `--demo-prefix` command to create viewer, member and admin accounts without touching PostgreSQL manually. Viewers see their own library, which is empty for a newly provisioned viewer because sharing is not implemented.
+
+## API and deployment boundaries
+
+Nginx serves the generated SPA and proxies `/api/auth` and `/api/assets`. Backend addresses and database credentials are never shipped to the browser. Protected page navigation is a convenience, not an authorization boundary; APIs validate every protected operation independently.
+
+MongoDB's technical metadata is available through the asset API but does not yet have a frontend inspector. OTel currently instruments backend services only. Kibana is a separate localhost administrator interface, not a link that grants normal application users infrastructure access.
+
+Unit tests use Vitest for behavior such as permissions, preferences and request state. Type checking and formatting are separate checks. The Docker build generates the deployable frontend; test execution is not silently skipped into that image build.
