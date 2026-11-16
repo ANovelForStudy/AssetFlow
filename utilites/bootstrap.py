@@ -42,6 +42,7 @@ def main() -> None:
             "MONGO_ASSET_PASSWORD",
             "KIBANA_SYSTEM_PASSWORD",
             "KIBANA_ENCRYPTION_KEY",
+            "GRAFANA_ADMIN_PASSWORD",
         )
         if name not in names
     }

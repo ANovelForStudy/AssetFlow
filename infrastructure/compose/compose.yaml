@@ -28,6 +28,56 @@ x-asset-environment: &asset-environment
     ASSET_MONGO_URL: mongodb://assetflow:${MONGO_ASSET_PASSWORD:?Run bootstrap}@mongodb:27017/assetflow?authSource=assetflow
 
 services:
+    jaeger:
+        restart: unless-stopped
+        image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+        command: [--config=/etc/jaeger/config.yaml]
+        ports: ["127.0.0.1:16686:16686"]
+        volumes:
+            - ../jaeger/config.yaml:/etc/jaeger/config.yaml:ro
+            - jaeger_data:/tmp
+        mem_limit: 512m
+
+    prometheus:
+        restart: unless-stopped
+        image: prom/prometheus:v3.16.0
+        command:
+            - --config.file=/etc/prometheus/prometheus.yaml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=15d
+            - --storage.tsdb.retention.size=2GB
+            - --enable-feature=exemplar-storage
+        ports: ["127.0.0.1:9090:9090"]
+        volumes:
+            - ../prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+            - prometheus_data:/prometheus
+        mem_limit: 512m
+        healthcheck:
+            test: [CMD-SHELL, "wget -q -O /dev/null http://localhost:9090/-/ready"]
+            interval: 10s
+            retries: 15
+
+    grafana:
+        restart: unless-stopped
+        image: grafana/grafana:13.3.1
+        ports: ["127.0.0.1:3000:3000"]
+        environment:
+            GF_SECURITY_ADMIN_USER: admin
+            GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Run utilites/bootstrap.py}
+            GF_USERS_ALLOW_SIGN_UP: "false"
+            GF_AUTH_ANONYMOUS_ENABLED: "false"
+            GF_ANALYTICS_REPORTING_ENABLED: "false"
+            GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+        volumes:
+            - ../grafana/provisioning:/etc/grafana/provisioning:ro
+            - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+            - grafana_data:/var/lib/grafana
+        mem_limit: 512m
+        healthcheck:
+            test: [CMD-SHELL, "wget -q -O /dev/null http://localhost:3000/api/health"]
+            interval: 10s
+            retries: 15
+
     otel-collector:
         restart: unless-stopped
         image: otel/opentelemetry-collector:0.165.0
@@ -260,3 +310,6 @@ volumes:
     seaweed_data:
     search_data:
     mongo_data:
+    jaeger_data:
+    prometheus_data:
+    grafana_data:
