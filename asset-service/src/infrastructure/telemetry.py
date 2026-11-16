@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import dataclass
+from uuid import uuid4
 
 from opentelemetry import metrics, trace
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
@@ -42,7 +43,11 @@ def start_telemetry(service: str) -> Telemetry | None:
         or os.getenv("OTEL_SDK_DISABLED", "false").lower() == "true"
     ):
         return None
-    resource = Resource.create({"service.name": service, "service.version": "0.1.0"})
+    resource = Resource.create({
+        "service.name": service,
+        "service.version": "0.1.0",
+        "service.instance.id": str(uuid4()),
+    })
     traces = TracerProvider(resource=resource)
     traces.add_span_processor(
         BatchSpanProcessor(
