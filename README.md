@@ -63,7 +63,8 @@ This creates `demo.viewer@example.com`, `demo.member@example.com` and `demo.admi
 | Valkey | Expiring browser/OAuth transactions and login rate limits |
 | MongoDB Community 8.0 | Versioned, typed technical analysis documents owned by asset-service |
 | Elasticsearch / Kibana 9.5.6 | Filename search projection and administrator exploration UI |
-| OpenTelemetry Collector | Receive application OTLP traces and metrics; initially log batch summaries |
+| OpenTelemetry Collector | Route application traces to Jaeger and expose metrics for Prometheus |
+| Jaeger / Prometheus / Grafana | Persistent local traces, retained metrics and a provisioned service dashboard |
 
 ```mermaid
 flowchart LR
@@ -86,6 +87,10 @@ flowchart LR
     Auth -. OTLP .-> Collector
     Assets -. OTLP .-> Collector
     Worker -. OTLP .-> Collector
+    Collector --> Jaeger
+    Prometheus --> Collector
+    Grafana --> Prometheus
+    Grafana -->|Trace links| Jaeger
 ```
 
 Each application owns its data. Worker has no database credentials. MongoDB and Elasticsearch are accessed only by asset-service and administrative tools, never directly by the frontend. SQL remains authoritative for permissions, ownership and asset existence. The diagram's relays run inside asset-service, not as additional microservices.
@@ -149,7 +154,7 @@ The asset and its processing event are committed in the same PostgreSQL transact
 
 S3 upload precedes the metadata transaction. An interrupted upload/metadata handoff can leave an unreferenced original; automated orphan reconciliation is not implemented. No distributed transaction or SAGA is claimed for that boundary.
 
-Application logs use Loguru JSON with service name and active trace/span IDs. Nginx logs request IDs, paths and timings without query strings. OTel exports HTTP spans, worker delivery spans and basic metrics through the Collector. Persistent trace storage, dashboards, Prometheus, Jaeger, Grafana and log shipping remain future work. See [observability](docs/observability.md). Kubernetes is deliberately not configured.
+Application logs use Loguru JSON with service name and active trace/span IDs. Nginx logs request IDs, paths and timings without query strings. OTel exports HTTP spans, worker delivery spans and basic metrics through the Collector. Jaeger stores traces locally for 72 hours; Prometheus retains metrics for up to 15 days with a 2 GB retention-size limit. Grafana automatically provisions the Prometheus source and the AssetFlow overview dashboard, with browser links to Jaeger traces. See the [monitoring and Jaeger walkthrough](docs/observability.md). Log shipping and Kubernetes remain future work.
 
 ## Technical metadata in MongoDB
 
@@ -169,6 +174,9 @@ MongoDB uses the [official Docker image](https://hub.docker.com/_/mongo). Commun
 | SeaweedFS administration | http://localhost:12535 | `assetflow` / `WEED_ADMIN_UI_PASSWORD` |
 | RabbitMQ management | http://localhost:15672 | `assetflow` / `RABBITMQ_PASSWORD` |
 | Kibana | http://localhost:5601 | `elastic` / `ELASTIC_PASSWORD` |
+| Grafana | http://localhost:3000 | `admin` / `GRAFANA_ADMIN_PASSWORD` |
+| Prometheus | http://localhost:9090 | Loopback only; no authentication |
+| Jaeger | http://localhost:16686 | Loopback only; no authentication |
 
 Passwords are generated in `infrastructure/compose/.env`; read them locally and do not paste that file into issues or commit it. Admin interfaces bind to loopback. These infrastructure logins are separate from application accounts and expose privileged data; they do not apply the application's per-user filtering.
 
@@ -233,6 +241,7 @@ $env:RUN_CONTAINER_TESTS = '1'
 uv run --project auth-service pytest auth-service/tests/integration -q
 uv run --project asset-service pytest asset-service/tests/integration -q
 uv run --project auth-service python utilites/smoke.py
+uv run --project auth-service python utilites/observability.py
 ```
 
 The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL or MongoDB and are skipped unless `RUN_CONTAINER_TESTS=1`. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, MongoDB metadata, original/preview download, ownership isolation, filename search, deletion and refresh replay. It creates test accounts in the local deployment and deletes its test asset; test accounts remain. Never point it at production.
@@ -265,7 +274,7 @@ The monorepo contains independently locked Python environments and deployable se
 1. Shared collections with explicit membership, audit trails and retention policies.
 2. An analysis inspector, PDF page rendering/text extraction and metadata filters.
 3. Quotas, malware scanning, upload reconciliation and a controlled retry/reprocess operation.
-4. OTel backends: Jaeger for traces, Prometheus for metrics, Grafana for dashboards, then operational alerts.
+4. Expand telemetry with processing outcomes, dependency spans, queue/outbox lag, log shipping and operational alerts.
 5. Minikube deployment once the local failure and migration workflows are understood.
 
 These are roadmap items, not implemented features. Infrastructure image tags and application lockfiles are explicit; automated update and vulnerability-management workflows remain an operational improvement area.

@@ -35,7 +35,7 @@ The small analysis DTO is a versioned service contract, not an import from asset
 
 Compose provides `WORKER_BROKER_URL`, `WORKER_S3_ENDPOINT`, `WORKER_S3_ACCESS_KEY`, `WORKER_S3_SECRET_KEY`, `WORKER_S3_BUCKET`, `WORKER_ASSET_SERVICE_URL` and `WORKER_TOKEN`.
 
-Loguru emits JSON by default; `LOG_FORMAT=text` selects readable logs. OTel continues W3C trace context from RabbitMQ headers, including retries, and propagates it on the result callback. `assetflow.worker.deliveries` counts handled deliveries, **not successful asset completions**. A trace/span ID in a processing log can be correlated with the upload once a trace backend is installed. [Telemetry setup](../docs/observability.md).
+Loguru emits JSON by default; `LOG_FORMAT=text` selects readable logs. OTel continues W3C trace context from RabbitMQ headers, including retries, and propagates it on the result callback. `assetflow.worker.deliveries` counts handled deliveries, **not successful asset completions**. Open a log's trace ID in Jaeger to correlate processing with the upload. Grafana plots the aggregate delivery rate from Prometheus while preserving individual replica counters. [Monitoring and Jaeger walkthrough](../docs/observability.md).
 
 ## Checks
 
