@@ -1,4 +1,4 @@
-"""Exercise a running Compose deployment without exposing generated credentials."""
+"""Exercise a local Compose or Kubernetes gateway without exposing credentials."""
 
 import base64
 import hashlib
@@ -31,7 +31,8 @@ def authenticate(client: httpx.Client) -> tuple[str, str]:
     ).raise_for_status()
     verifier = secrets.token_urlsafe(48)
     challenge = (
-        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        base64
+        .urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
         .rstrip(b"=")
         .decode()
     )
@@ -65,9 +66,7 @@ def authenticate(client: httpx.Client) -> tuple[str, str]:
 
 
 def main() -> None:
-    with httpx.Client(
-        base_url=ORIGIN, headers={"Origin": ORIGIN}, timeout=30
-    ) as client:
+    with httpx.Client(base_url=ORIGIN, headers={"Origin": ORIGIN}, timeout=30) as client:
         _, previous_refresh = authenticate(client)
         assert client.get("/api/auth/session/me").status_code == 200
         assert client.get("/api/auth/users").status_code == 403
@@ -101,14 +100,16 @@ def main() -> None:
         preview = client.get(
             f"/api/assets/{asset_id}/content", params={"preview": "true"}
         )
-        assert preview.status_code == 200 and preview.headers[
-            "content-type"
-        ].startswith("image/webp")
+        assert preview.status_code == 200
+        assert preview.headers["content-type"].startswith("image/webp")
         with httpx.Client(
             base_url=ORIGIN, headers={"Origin": ORIGIN}, timeout=30
         ) as other:
             authenticate(other)
-            assert other.get(f"/api/assets/{asset_id}").status_code == 403
+            response = other.get(f"/api/assets/{asset_id}")
+            assert response.status_code == 403, (
+                f"Expected ownership rejection (403), got {response.status_code}"
+            )
             assert other.get(f"/api/assets/{asset_id}/metadata").status_code == 403
             assert other.delete(f"/api/assets/{asset_id}").status_code == 403
             matches = other.get("/api/assets", params={"query": "smoke"})
@@ -151,7 +152,8 @@ def main() -> None:
             == 401
         )
     print(
-        "PASS: registration, PKCE, code replay, RBAC, upload, processing, MongoDB metadata, download, ownership, search, deletion, refresh reuse"
+        "PASS: registration, PKCE, code replay, RBAC, upload, processing, "
+        "MongoDB metadata, download, ownership, search, deletion, refresh reuse"
     )
 
 

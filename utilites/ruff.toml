@@ -1,0 +1,9 @@
+extend = "../auth-service/ruff.toml"
+include = ["*.py"]
+
+[lint.per-file-ignores]
+# These are standalone command-line scripts, not an importable package.
+"*.py" = ["INP001", "T201"]
+# Deployment checks intentionally use assertions, protocol literals and linear scenarios.
+"smoke.py" = ["S101", "PLR2004", "PLR0915", "TRY003"]
+"observability.py" = ["S101", "PLR2004", "TRY003"]

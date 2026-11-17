@@ -20,9 +20,11 @@ def complete_trace(response: httpx.Response) -> str | None:
             )
             for scope in resource["scopeSpans"]:
                 for span in scope["spans"]:
-                    traces.setdefault(span["traceId"], []).append(
-                        (service, span["spanId"], span.get("parentSpanId", ""))
-                    )
+                    traces.setdefault(span["traceId"], []).append((
+                        service,
+                        span["spanId"],
+                        span.get("parentSpanId", ""),
+                    ))
     for trace_id, spans in traces.items():
         services = {service for service, _, _ in spans}
         workers = {
@@ -52,7 +54,8 @@ def verify() -> str:
         targets = client.get("http://localhost:9090/api/v1/targets")
         targets.raise_for_status()
         active = targets.json()["data"]["activeTargets"]
-        assert len(active) == 4 and all(item["health"] == "up" for item in active)
+        assert len(active) == 4
+        assert all(item["health"] == "up" for item in active)
         for metric in (
             "http_server_request_duration_seconds_count",
             "assetflow_worker_deliveries_total",
