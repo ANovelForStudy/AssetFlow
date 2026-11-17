@@ -154,7 +154,7 @@ The asset and its processing event are committed in the same PostgreSQL transact
 
 S3 upload precedes the metadata transaction. An interrupted upload/metadata handoff can leave an unreferenced original; automated orphan reconciliation is not implemented. No distributed transaction or SAGA is claimed for that boundary.
 
-Application logs use Loguru JSON with service name and active trace/span IDs. Nginx logs request IDs, paths and timings without query strings. OTel exports HTTP spans, worker delivery spans and basic metrics through the Collector. Jaeger stores traces locally for 72 hours; Prometheus retains metrics for up to 15 days with a 2 GB retention-size limit. Grafana automatically provisions the Prometheus source and the AssetFlow overview dashboard, with browser links to Jaeger traces. See the [monitoring and Jaeger walkthrough](docs/observability.md). Log shipping and Kubernetes remain future work.
+Application logs use Loguru JSON with service name and active trace/span IDs. Nginx logs request IDs, paths and timings without query strings. OTel exports HTTP spans, worker delivery spans and basic metrics through the Collector. Jaeger stores traces locally for 72 hours; Prometheus retains metrics for up to 15 days with a 2 GB retention-size limit. Grafana automatically provisions the Prometheus source and the AssetFlow overview dashboard, with browser links to Jaeger traces. See the [monitoring and Jaeger walkthrough](docs/observability.md). Log shipping remains future work. A local Kubernetes deployment is available through the Helm charts below.
 
 ## Technical metadata in MongoDB
 
@@ -233,6 +233,22 @@ Use `up -d --build` after code or environment changes; `start` only starts exist
 
 If login works but upload does not, inspect asset-service and worker logs, RabbitMQ queue depth and SeaweedFS health. If search is unavailable, inspect Elasticsearch and the SQL `search_outbox`. If metadata remains null, inspect worker callbacks and `metadata_outbox`; do not manually copy documents between stores. If Kibana fails to start, check `kibana-init` and Elasticsearch health. Collector downtime should not block business requests; export errors are logged and queued telemetry is bounded, so telemetry can be lost.
 
+## Local Kubernetes / Minikube
+
+Two Helm charts separate persistent infrastructure from application rollouts. Migration Jobs run before application releases; secrets are prepared outside Helm; private Services, probes, per-container resources and retained PVCs support a reproducible single-node development environment. This is not a production HA deployment.
+
+Start with the [complete Kubernetes guide](docs/kubernetes.md) or the [Russian beginner walkthrough](docs/kubernetes.ru.md). They explain Pods, Deployments, StatefulSets, Services, Helm, migrations, storage, image updates, diagnostics and safe shutdown.
+
+```powershell
+pwsh -File utilites/minikube.ps1 start
+pwsh -File utilites/minikube.ps1 prepare
+pwsh -File utilites/minikube.ps1 images -Build
+pwsh -File utilites/minikube.ps1 deploy
+pwsh -File utilites/minikube.ps1 forward
+```
+
+Stop Compose first to free memory and localhost ports. Kubernetes uses independent data; it does not migrate existing Compose accounts or assets. Default access remains localhost:8080. Kibana is optional and disabled in the memory-conscious default profile. No ingress controller is installed automatically.
+
 ## Development and checks
 
 ```powershell
@@ -275,6 +291,6 @@ The monorepo contains independently locked Python environments and deployable se
 2. An analysis inspector, PDF page rendering/text extraction and metadata filters.
 3. Quotas, malware scanning, upload reconciliation and a controlled retry/reprocess operation.
 4. Expand telemetry with processing outcomes, dependency spans, queue/outbox lag, log shipping and operational alerts.
-5. Minikube deployment once the local failure and migration workflows are understood.
+5. Kubernetes recovery exercises, ingress/TLS, measured scaling and CI image delivery.
 
 These are roadmap items, not implemented features. Infrastructure image tags and application lockfiles are explicit; automated update and vulnerability-management workflows remain an operational improvement area.
