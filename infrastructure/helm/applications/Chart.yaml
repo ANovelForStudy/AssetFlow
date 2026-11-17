@@ -1,0 +1,6 @@
+apiVersion: v2
+name: assetflow-applications
+description: AssetFlow applications for a single-node development cluster
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

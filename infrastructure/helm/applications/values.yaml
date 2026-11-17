@@ -1,0 +1,179 @@
+components:
+  auth-service:
+    enabled: true
+    replicas: 1
+    persistence: null
+    ports:
+    - 8000
+    container:
+      image: assetflow-auth-service:k8s-local
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        httpGet: &id001
+          path: /health
+          port: 8000
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 8000
+        periodSeconds: 5
+        failureThreshold: 120
+      envFrom:
+      - secretRef:
+          name: assetflow-auth-service
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - name: jwt
+        mountPath: /run/secrets
+        readOnly: true
+      livenessProbe:
+        httpGet: *id001
+        periodSeconds: 10
+        failureThreshold: 6
+    securityContext:
+      runAsUser: 10001
+      runAsGroup: 10001
+      fsGroup: 10001
+    volumes:
+    - name: jwt
+      secret:
+        secretName: assetflow-jwt
+        defaultMode: 288
+  asset-service:
+    enabled: true
+    replicas: 1
+    persistence: null
+    ports:
+    - 8000
+    container:
+      image: assetflow-asset-service:k8s-local
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        httpGet: &id002
+          path: /health
+          port: 8000
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 8000
+        periodSeconds: 5
+        failureThreshold: 120
+      envFrom:
+      - secretRef:
+          name: assetflow-asset-service
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      command:
+      - uvicorn
+      - src.setup.app:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8000'
+      - --no-access-log
+      livenessProbe:
+        httpGet: *id002
+        periodSeconds: 10
+        failureThreshold: 6
+    securityContext:
+      runAsUser: 10001
+      runAsGroup: 10001
+      fsGroup: 10001
+  worker-service:
+    enabled: true
+    replicas: 2
+    persistence: null
+    ports: []
+    container:
+      image: assetflow-worker-service:k8s-local
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      envFrom:
+      - secretRef:
+          name: assetflow-worker-service
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+    securityContext:
+      runAsUser: 10001
+      runAsGroup: 10001
+      fsGroup: 10001
+  gateway:
+    enabled: true
+    replicas: 1
+    persistence: null
+    ports:
+    - 8080
+    container:
+      image: assetflow-gateway:k8s-local
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        httpGet: &id003
+          path: /
+          port: 8080
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 8080
+        periodSeconds: 5
+        failureThreshold: 120
+      envFrom: []
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - name: nginx-conf
+        mountPath: /etc/nginx/conf.d/default.conf
+        subPath: nginx.conf
+        readOnly: true
+      livenessProbe:
+        httpGet: *id003
+        periodSeconds: 10
+        failureThreshold: 6
+    volumes:
+    - name: nginx-conf
+      configMap:
+        name: assetflow-nginx-conf
+ingress:
+  enabled: false
+  className: traefik
+  host: assetflow.local

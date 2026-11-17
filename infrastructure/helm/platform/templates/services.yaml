@@ -1,0 +1,20 @@
+{{- range $name, $component := .Values.components }}
+{{- if and $component.enabled $component.ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    {{- range $port := $component.ports }}
+    - name: port-{{ $port }}
+      port: {{ $port }}
+      targetPort: {{ $port }}
+    {{- end }}
+{{- end }}
+{{- end }}

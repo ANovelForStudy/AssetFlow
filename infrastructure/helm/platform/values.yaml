@@ -1,0 +1,629 @@
+storageClass: ''
+components:
+  auth-db:
+    enabled: true
+    replicas: 1
+    persistence: 2Gi
+    ports:
+    - 5432
+    container:
+      image: postgres:17-alpine
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      readinessProbe:
+        exec:
+          command:
+          - pg_isready
+          - -U
+          - auth
+          - -d
+          - auth
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 5432
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: POSTGRES_USER
+        value: auth
+      - name: POSTGRES_DB
+        value: auth
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: AUTH_DB_PASSWORD
+      - name: PGDATA
+        value: /var/lib/postgresql/data/pgdata
+      volumeMounts:
+      - name: data
+        mountPath: /var/lib/postgresql/data
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: auth-db-data
+  asset-db:
+    enabled: true
+    replicas: 1
+    persistence: 2Gi
+    ports:
+    - 5432
+    container:
+      image: postgres:17-alpine
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      readinessProbe:
+        exec:
+          command:
+          - pg_isready
+          - -U
+          - assets
+          - -d
+          - assets
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 5432
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: POSTGRES_USER
+        value: assets
+      - name: POSTGRES_DB
+        value: assets
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: ASSET_DB_PASSWORD
+      - name: PGDATA
+        value: /var/lib/postgresql/data/pgdata
+      volumeMounts:
+      - name: data
+        mountPath: /var/lib/postgresql/data
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: asset-db-data
+  rabbitmq:
+    enabled: true
+    replicas: 1
+    persistence: 2Gi
+    ports:
+    - 5672
+    - 15672
+    container:
+      image: rabbitmq:4-management-alpine
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        tcpSocket:
+          port: 5672
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 5672
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: RABBITMQ_DEFAULT_USER
+        value: assetflow
+      - name: RABBITMQ_DEFAULT_PASS
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: RABBITMQ_PASSWORD
+      - name: RABBITMQ_NODENAME
+        value: rabbit@rabbitmq-0
+      volumeMounts:
+      - name: data
+        mountPath: /var/lib/rabbitmq
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: rabbitmq-data
+  valkey:
+    enabled: true
+    replicas: 1
+    persistence: 1Gi
+    ports:
+    - 6379
+    container:
+      image: valkey/valkey:8-alpine
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+      readinessProbe:
+        tcpSocket:
+          port: 6379
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 6379
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: VALKEY_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: VALKEY_PASSWORD
+      command:
+      - sh
+      - -ec
+      - exec valkey-server /etc/valkey/valkey.conf --requirepass "$VALKEY_PASSWORD"
+      volumeMounts:
+      - name: data
+        mountPath: /data
+      - name: valkey-conf
+        mountPath: /etc/valkey/valkey.conf
+        subPath: valkey.conf
+        readOnly: true
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: valkey-data
+    - name: valkey-conf
+      configMap:
+        name: assetflow-platform-valkey-conf
+  object-storage:
+    enabled: true
+    replicas: 1
+    persistence: 5Gi
+    ports:
+    - 8333
+    - 9333
+    - 12535
+    container:
+      image: chrislusf/seaweedfs:4.53
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        tcpSocket:
+          port: 8333
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 8333
+        periodSeconds: 5
+        failureThreshold: 120
+      args:
+      - mini
+      - -dir=/data
+      env:
+      - name: AWS_ACCESS_KEY_ID
+        value: assetflow
+      - name: AWS_SECRET_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: S3_SECRET_KEY
+      - name: S3_BUCKET
+        value: assetflow-assets
+      - name: WEED_ADMIN_USER
+        value: assetflow
+      - name: WEED_ADMIN_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: WEED_ADMIN_UI_PASSWORD
+      volumeMounts:
+      - name: data
+        mountPath: /data
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: object-storage-data
+  mongodb:
+    enabled: true
+    replicas: 1
+    persistence: 2Gi
+    ports:
+    - 27017
+    container:
+      image: mongo:8.0
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+      readinessProbe:
+        tcpSocket:
+          port: 27017
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 27017
+        periodSeconds: 5
+        failureThreshold: 120
+      args:
+      - mongod
+      - --wiredTigerCacheSizeGB
+      - '0.25'
+      env:
+      - name: MONGO_INITDB_ROOT_USERNAME
+        value: root
+      - name: MONGO_INITDB_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: MONGO_ROOT_PASSWORD
+      - name: MONGO_ASSET_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: MONGO_ASSET_PASSWORD
+      volumeMounts:
+      - name: data
+        mountPath: /data/db
+      - name: mongo-js
+        mountPath: /docker-entrypoint-initdb.d/assetflow.js
+        subPath: mongo.js
+        readOnly: true
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: mongodb-data
+    - name: mongo-js
+      configMap:
+        name: assetflow-platform-mongo-js
+  elasticsearch:
+    enabled: true
+    replicas: 1
+    persistence: 3Gi
+    ports:
+    - 9200
+    container:
+      image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 768Mi
+        limits:
+          memory: 1280Mi
+      readinessProbe:
+        tcpSocket:
+          port: 9200
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 9200
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: discovery.type
+        value: single-node
+      - name: xpack.security.enabled
+        value: 'true'
+      - name: xpack.security.http.ssl.enabled
+        value: 'false'
+      - name: ELASTIC_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: ELASTIC_PASSWORD
+      - name: ES_JAVA_OPTS
+        value: -Xms512m -Xmx512m
+      volumeMounts:
+      - name: data
+        mountPath: /usr/share/elasticsearch/data
+    securityContext:
+      fsGroup: 1000
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: elasticsearch-data
+  jaeger:
+    enabled: true
+    replicas: 1
+    persistence: 2Gi
+    ports:
+    - 16686
+    - 4317
+    - 8888
+    container:
+      image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+      readinessProbe:
+        tcpSocket:
+          port: 16686
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 16686
+        periodSeconds: 5
+        failureThreshold: 120
+      args:
+      - --config=/etc/jaeger/config.yaml
+      volumeMounts:
+      - name: data
+        mountPath: /tmp
+      - name: jaeger-yaml
+        mountPath: /etc/jaeger/config.yaml
+        subPath: jaeger.yaml
+        readOnly: true
+    securityContext:
+      fsGroup: 10001
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: jaeger-data
+    - name: jaeger-yaml
+      configMap:
+        name: assetflow-platform-jaeger-yaml
+  otel-collector:
+    enabled: true
+    replicas: 1
+    persistence: null
+    ports:
+    - 4318
+    - 8889
+    - 8888
+    container:
+      image: otel/opentelemetry-collector:0.165.0
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      readinessProbe:
+        tcpSocket:
+          port: 4318
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 4318
+        periodSeconds: 5
+        failureThreshold: 120
+      args:
+      - --config=/etc/otelcol/config.yaml
+      volumeMounts:
+      - name: collector-yaml
+        mountPath: /etc/otelcol/config.yaml
+        subPath: collector.yaml
+        readOnly: true
+    volumes:
+    - name: collector-yaml
+      configMap:
+        name: assetflow-platform-collector-yaml
+  prometheus:
+    enabled: true
+    replicas: 1
+    persistence: 3Gi
+    ports:
+    - 9090
+    container:
+      image: prom/prometheus:v3.16.0
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        tcpSocket:
+          port: 9090
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 9090
+        periodSeconds: 5
+        failureThreshold: 120
+      args:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+      - --enable-feature=exemplar-storage
+      volumeMounts:
+      - name: data
+        mountPath: /prometheus
+      - name: prometheus-yaml
+        mountPath: /etc/prometheus/prometheus.yaml
+        subPath: prometheus.yaml
+        readOnly: true
+    securityContext:
+      fsGroup: 65534
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: prometheus-data
+    - name: prometheus-yaml
+      configMap:
+        name: assetflow-platform-prometheus-yaml
+  grafana:
+    enabled: true
+    replicas: 1
+    persistence: 1Gi
+    ports:
+    - 3000
+    container:
+      image: grafana/grafana:13.3.1
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 384Mi
+      readinessProbe:
+        tcpSocket:
+          port: 3000
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 3000
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: GF_SECURITY_ADMIN_USER
+        value: admin
+      - name: GF_SECURITY_ADMIN_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: GRAFANA_ADMIN_PASSWORD
+      - name: GF_USERS_ALLOW_SIGN_UP
+        value: 'false'
+      - name: GF_AUTH_ANONYMOUS_ENABLED
+        value: 'false'
+      - name: GF_ANALYTICS_REPORTING_ENABLED
+        value: 'false'
+      volumeMounts:
+      - name: data
+        mountPath: /var/lib/grafana
+      - name: sources-yaml
+        mountPath: /etc/grafana/provisioning/datasources/sources.yaml
+        subPath: sources.yaml
+        readOnly: true
+      - name: dashboards-yaml
+        mountPath: /etc/grafana/provisioning/dashboards/default.yaml
+        subPath: dashboards.yaml
+        readOnly: true
+      - name: assetflow-json
+        mountPath: /var/lib/grafana/dashboards/assetflow.json
+        subPath: assetflow.json
+        readOnly: true
+    securityContext:
+      fsGroup: 472
+    volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: grafana-data
+    - name: sources-yaml
+      configMap:
+        name: assetflow-platform-sources-yaml
+    - name: dashboards-yaml
+      configMap:
+        name: assetflow-platform-dashboards-yaml
+    - name: assetflow-json
+      configMap:
+        name: assetflow-platform-assetflow-json
+  kibana:
+    enabled: false
+    replicas: 1
+    persistence: null
+    ports:
+    - 5601
+    container:
+      image: docker.elastic.co/kibana/kibana:9.5.6
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 1536Mi
+      readinessProbe:
+        tcpSocket:
+          port: 5601
+        periodSeconds: 5
+      startupProbe:
+        tcpSocket:
+          port: 5601
+        periodSeconds: 5
+        failureThreshold: 120
+      env:
+      - name: ELASTICSEARCH_HOSTS
+        value: http://elasticsearch:9200
+      - name: ELASTICSEARCH_USERNAME
+        value: kibana_system
+      - name: ELASTICSEARCH_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: KIBANA_SYSTEM_PASSWORD
+      - name: XPACK_SECURITY_ENCRYPTIONKEY
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: KIBANA_ENCRYPTION_KEY
+      - name: XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: KIBANA_ENCRYPTION_KEY
+      - name: XPACK_REPORTING_ENCRYPTIONKEY
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: KIBANA_ENCRYPTION_KEY
+      - name: TELEMETRY_ENABLED
+        value: 'false'
+      - name: NODE_OPTIONS
+        value: --max-old-space-size=1024
+      volumeMounts:
+      - name: elastic-py
+        mountPath: /utilities/elastic.py
+        subPath: elastic.py
+        readOnly: true
+    initContainers:
+    - name: provision-identity
+      image: assetflow-auth-service:k8s-local
+      imagePullPolicy: IfNotPresent
+      command:
+      - python
+      - /utilities/elastic.py
+      env:
+      - name: ELASTIC_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: ELASTIC_PASSWORD
+      - name: KIBANA_SYSTEM_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: assetflow-platform
+            key: KIBANA_SYSTEM_PASSWORD
+      volumeMounts:
+      - name: elastic-py
+        mountPath: /utilities/elastic.py
+        subPath: elastic.py
+        readOnly: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+    volumes:
+    - name: elastic-py
+      configMap:
+        name: assetflow-platform-elastic-py

@@ -1,0 +1,10 @@
+{{- range $path, $_ := .Files.Glob "files/*" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $.Release.Name }}-{{ base $path | replace "." "-" }}
+data:
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
