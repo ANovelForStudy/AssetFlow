@@ -42,3 +42,7 @@ Nginx serves the generated SPA and proxies `/api/auth` and `/api/assets`. Backen
 MongoDB's technical metadata is available through the asset API but does not yet have a frontend inspector. OTel currently instruments backend services only. Kibana is a separate localhost administrator interface, not a link that grants normal application users infrastructure access.
 
 Unit tests use Vitest for behavior such as permissions, preferences and request state. Type checking and formatting are separate checks. The Docker build generates the deployable frontend; test execution is not silently skipped into that image build.
+
+## Team workspace UI
+
+`/workspaces` creates teams and collections, manages scoped member roles and issues/revokes invitations. `/join` accepts a single-use fragment-based invitation after login. `/collections/:id` lists/searches shared assets and offers uploads to editors. File detail actions come from the server's effective resource permissions, independently of global account roles. Query keys include identity and collection; previous search results are not reused across collection changes. See [the team workflow](../docs/collaboration.md).

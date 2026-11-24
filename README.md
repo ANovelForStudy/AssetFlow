@@ -1,6 +1,6 @@
 # AssetFlow
 
-AssetFlow is a private media catalogue with asynchronous previews and permission-based access. Upload an image or document, track processing, and retrieve the original or its preview from one browser workspace.
+AssetFlow is a personal and team media catalogue with asynchronous previews and permission-based access. Upload an image or document, track processing, and retrieve the original or its preview from one browser workspace.
 
 This is a **personal engineering project**, built to explore service boundaries, identity, asynchronous delivery and operating a small distributed system. It is intentionally small in product scope and explicit about its limitations. The goal is reviewable engineering decisions and executable failure scenarios, not a claim of production readiness.
 
@@ -8,7 +8,7 @@ This is a **personal engineering project**, built to explore service boundaries,
 
 A small team needs a searchable place for reference images and documents, with consistent previews and controlled downloads. AssetFlow provides that core workflow: authenticate, upload, process in the background, inspect the catalogue, download and delete. It avoids tying the HTTP request lifetime to image processing. Technical analysis is exposed by an authorized API for future asset inspectors and validation workflows.
 
-For a code review, useful starting points are the refresh-token replay tests, permission-based UI, SQL outboxes, ownership checks on search results, worker retry handling and MongoDB projection. They demonstrate tradeoffs around consistency and security, including where guarantees stop. A real shared company library would additionally need sharing, quotas, audit history and operational hardening; the current catalogue is private per owner.
+For a code review, useful starting points are the refresh-token replay tests, permission-based UI, SQL outboxes, ownership checks on search results, worker retry handling and MongoDB projection. They demonstrate tradeoffs around consistency and security, including where guarantees stop. Team workspaces now provide shared collections, scoped roles and revocable single-use invitations. Quotas, audit history and operational hardening remain future work.
 
 ### Reading map
 
@@ -16,6 +16,7 @@ For a code review, useful starting points are the refresh-token replay tests, pe
 - [Asset service](asset-service/README.md): authoritative lifecycle, storage and projections.
 - [Worker service](worker-service/README.md): explicit RabbitMQ processing and technical analysis.
 - [Frontend](frontend/README.md): browser authentication, permission-aware views and checks.
+- [Team collaboration](docs/collaboration.md): workspace roles, invitations, collection ownership and a hands-on walkthrough.
 - [Document storage design](docs/document-store.md): MongoDB ownership and consistency.
 - [Observability](docs/observability.md): instrumentation, safe attributes and the next monitoring steps.
 
@@ -108,11 +109,11 @@ Cookie-authenticated mutations require matching Origin and CSRF cookie/header va
 | `assets:read` | List and download owned assets and previews |
 | `assets:upload` | Upload a new asset |
 | `assets:delete` | Delete an owned asset and schedule original/preview cleanup |
-| `assets:manage` | Access another owner's asset by its identifier, together with `assets:read` |
+| `assets:manage` | Legacy capability; no longer bypasses resource ownership or workspace membership |
 | `users:read` / `users:manage` | List users / assign their roles |
 | `roles:read` / `roles:manage` | List roles / create or edit custom roles |
 
-New users receive `member` (`assets:read`, `assets:upload`, `assets:delete`). `viewer` grants read access; `admin` grants all implemented permissions. Sharing is not implemented. Catalogue searches remain scoped to the current owner, including for administrators; management permissions allow access to another owner's asset by identifier.
+New users receive `member` (`assets:read`, `assets:upload`, `assets:delete`). `viewer` grants read access; `admin` grants all implemented permissions. Personal catalogues remain private. Shared collection access uses live workspace membership, independently of global roles. Global administrators cannot read other users' files without a workspace grant. Open **Team workspaces** to create a team, invite members and upload into shared collections; see [the complete workflow](docs/collaboration.md).
 
 The interface uses effective permissions, including custom roles, for upload/delete actions and administration. It displays the signed-in roles and refreshes permissions on window focus and every 30 seconds; API authorization is checked on every protected request. Query caches are cleared on logout. A viewer with no uploaded files has an empty library until sharing or an import workflow is added.
 
@@ -120,7 +121,7 @@ The interface uses effective permissions, including custom roles, for upload/del
 
 Choose large, medium, small or table view, sorting and theme in the library. Preferences are stored per account in this browser; they do not synchronize across devices. Sorting currently applies to the returned page of up to 100 assets.
 
-Elasticsearch provides owner-scoped filename prefix search. It does not search document contents yet. Search updates use a separate PostgreSQL transactional outbox and may take a few seconds to appear. Results are rechecked against PostgreSQL ownership and existence before returning them. The unfiltered library remains available when Elasticsearch is down; search reports temporary unavailability. Existing assets are queued for indexing on startup. Elasticsearch is private to the Docker network, uses a generated password and a 512 MiB heap with a 1.5 GiB container memory limit.
+Elasticsearch provides filename prefix search scoped to the personal library or an authorized shared collection. SQL allowlists are applied before search pagination. It does not search document contents yet. Search updates use a separate PostgreSQL transactional outbox and may take a few seconds to appear. Results are rechecked against PostgreSQL ownership and existence before returning them. The unfiltered library remains available when Elasticsearch is down; search reports temporary unavailability. Existing assets are queued for indexing on startup. Elasticsearch is private to the Docker network, uses a generated password and a 512 MiB heap with a 1.5 GiB container memory limit.
 
 Deletion removes metadata and enqueues binary cleanup atomically. Original and preview objects are deleted asynchronously, with bounded retries and dead-letter parking on persistent failure. A preview generated concurrently with deletion is cleaned up when its callback finds the asset missing. Deleted assets are excluded from API results immediately, even while search cleanup is pending.
 
@@ -287,7 +288,7 @@ The monorepo contains independently locked Python environments and deployable se
 
 ## Next useful increments
 
-1. Shared collections with explicit membership, audit trails and retention policies.
+1. Audit trails, file versions and retention policies for shared collections.
 2. An analysis inspector, PDF page rendering/text extraction and metadata filters.
 3. Quotas, malware scanning, upload reconciliation and a controlled retry/reprocess operation.
 4. Expand telemetry with processing outcomes, dependency spans, queue/outbox lag, log shipping and operational alerts.

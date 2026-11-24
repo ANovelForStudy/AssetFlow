@@ -31,7 +31,7 @@ Public paths below include the Nginx prefix. They require a Bearer token and eff
 | `GET /api/assets/{id}/metadata` | Typed MongoDB technical analysis, or null if not available |
 | `DELETE /api/assets/{id}` | Remove the asset and enqueue asynchronous binary/document/search cleanup |
 
-Uploads accept JPEG, PNG, WebP, GIF, PDF and text, up to 20 MiB. A read requires ownership or the applicable management permission; catalogue queries always remain owner-scoped. `assets:delete` is separate from upload/read permissions.
+Uploads accept JPEG, PNG, WebP, GIF, PDF and text, up to 20 MiB. Personal reads require ownership. Shared files require live workspace membership; the uploader has no implicit access after removal. Global management permissions never bypass these checks. `assets:delete` is separate from upload/read permissions.
 
 `POST /internal/assets/{id}/processing-result` is private to the Docker network and requires the worker credential. It accepts terminal results idempotently. Analysis and lifecycle state commit together. A missing/deleted asset cannot be recreated by a late callback.
 
@@ -72,3 +72,7 @@ uv run pytest tests/integration -q
 ```
 
 Container tests validate real MongoDB replacement/deletion and PostgreSQL outbox retention after an injected document-store outage, followed by successful retry. Unit tests cover ownership, metadata validation and telemetry privacy. `utilites/smoke.py`, run from the repository root with the auth environment, validates upload → processing → MongoDB read through the live gateway and denial to a different owner.
+
+## Team collaboration
+
+The collaboration context owns workspaces, scoped roles, invitations and collections in this service's PostgreSQL database. Asset registration, collection binding and outbox scheduling commit together. See [collaboration architecture and API](../docs/collaboration.md) for role matrices, concurrency guarantees, migration details and a complete walkthrough.
