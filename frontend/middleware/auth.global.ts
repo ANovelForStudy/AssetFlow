@@ -1,6 +1,6 @@
 export default defineNuxtRouteMiddleware(async (to) => {
   const path = to.path.replace(/\/+$/, "") || "/";
-  if (["/login", "/callback"].includes(path)) return;
+  if (["/login", "/callback", "/join"].includes(path)) return;
   const session = useSession();
   if (!session.loaded.value) await session.restore();
   if (!session.user.value) return navigateTo("/login");

@@ -22,7 +22,10 @@ onMounted(async () => {
       code_verifier: pkce.verifier,
       redirect_uri: `${location.origin}/callback`,
     });
-    await navigateTo("/assets", { replace: true });
+    await navigateTo(
+      sessionStorage.getItem("workspace-invitation") ? "/join" : "/assets",
+      { replace: true },
+    );
   } catch {
     error.value = "Sign-in could not be completed. Please try again.";
   }

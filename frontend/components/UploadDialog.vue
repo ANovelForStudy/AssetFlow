@@ -3,10 +3,11 @@ import { UploadCloud, X } from "@lucide/vue";
 import { toTypedSchema } from "@vee-validate/zod";
 import { useForm } from "vee-validate";
 import { SUPPORTED_UPLOAD_TYPES, uploadSchema } from "~/lib/asset-schema";
+const props = defineProps<{ collectionId?: string }>();
 const open = defineModel<boolean>({ default: false });
 const input = ref<HTMLInputElement>();
 const { t } = useI18n();
-const upload = useUploadAssets();
+const upload = useUploadAssets(toRef(props, "collectionId"));
 const { handleSubmit, setFieldValue, errors, values, submitCount, resetForm } =
   useForm({
     validationSchema: toTypedSchema(uploadSchema),

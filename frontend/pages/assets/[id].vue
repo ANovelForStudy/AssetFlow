@@ -26,6 +26,11 @@ const { data: asset, error: loadingError } = useQuery({
   queryFn: () => api<AssetResponse>(`/api/assets/${id}`),
   refetchInterval: 3_000,
 });
+const permissions = useQuery({
+  queryKey: ["asset-permissions", computed(() => session.user.value?.id), id],
+  queryFn: () => api<string[]>(`/api/assets/${id}/permissions`),
+  refetchInterval: 3_000,
+});
 async function download(): Promise<void> {
   try {
     const blob = await api<Blob>(`/api/assets/${id}/content`, {
@@ -47,7 +52,7 @@ async function download(): Promise<void> {
     <NuxtLink to="/assets" class="text-sm text-indigo-500"
       >← Back to library</NuxtLink
     >
-    <div v-if="asset" class="mt-8 grid gap-10 lg:grid-cols-2">
+    <div v-if="asset && !loadingError" class="mt-8 grid gap-10 lg:grid-cols-2">
       <div class="aspect-square rounded-2xl bg-slate-100 p-10">
         <AssetPreview
           :id="id"
@@ -84,14 +89,22 @@ async function download(): Promise<void> {
           Download original
         </button>
         <button
-          v-if="session.can('assets:delete') && !confirmingDelete"
+          v-if="
+            !permissions.error.value &&
+            permissions.data.value?.includes('assets:delete') &&
+            !confirmingDelete
+          "
           class="ml-3 rounded-xl border border-rose-300 px-6 py-3 text-sm text-rose-600"
           @click="confirmingDelete = true"
         >
           Delete asset
         </button>
         <div
-          v-if="confirmingDelete"
+          v-if="
+            confirmingDelete &&
+            !permissions.error.value &&
+            permissions.data.value?.includes('assets:delete')
+          "
           role="alertdialog"
           aria-label="Confirm asset deletion"
           class="mt-5 rounded-xl border border-rose-300 p-4"
