@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from src.contexts.asset.application.authorization import AssetAuthorization
 from src.contexts.asset.application.contracts import (
     AssetRepository,
     ProcessingTaskPublisher,
@@ -35,6 +36,10 @@ from src.contexts.asset.infrastructure.outbox.publisher import OutboxPublisher
 from src.contexts.asset.infrastructure.persistence import SQLAlchemyAssetRepository
 from src.contexts.asset.infrastructure.search.client import ElasticsearchSearch
 from src.contexts.asset.infrastructure.storage import S3Storage
+from src.contexts.collaboration.application.catalog import CollectionCatalog
+from src.contexts.collaboration.application.contracts import CollaborationRepository
+from src.contexts.collaboration.application.service import Collaboration
+from src.contexts.collaboration.infrastructure.repository import SQLCollaboration
 from src.setup.config import Settings
 
 
@@ -88,6 +93,17 @@ class CoreProvider(Provider):
 
 class AssetProvider(Provider):
     """Provide context-specific adapters and application interactors."""
+
+    collaboration = provide(Collaboration, scope=Scope.REQUEST)
+    collection_catalog = provide(CollectionCatalog, scope=Scope.REQUEST)
+
+    @provide(scope=Scope.REQUEST)
+    def collaboration_repository(self, session: AsyncSession) -> CollaborationRepository:
+        return SQLCollaboration(session)
+
+    @provide(scope=Scope.REQUEST)
+    def authorization(self, service: Collaboration) -> AssetAuthorization:
+        return service
 
     delete_asset = provide(DeleteAsset, scope=Scope.REQUEST)
     search_assets = provide(SearchAssets, scope=Scope.REQUEST)
@@ -146,17 +162,23 @@ class AssetProvider(Provider):
         return S3Storage(client, settings.s3_bucket)
 
     @provide(scope=Scope.REQUEST)
-    def upload(self, storage: BinaryStorage, register: RegisterAssetInteractor) -> Upload:
-        return Upload(storage, register)
+    def upload(
+        self,
+        storage: BinaryStorage,
+        register: RegisterAssetInteractor,
+        authorization: AssetAuthorization,
+    ) -> Upload:
+        return Upload(storage, register, authorization)
 
     @provide(scope=Scope.REQUEST)
     def register_asset_interactor(
         self,
         repository: AssetRepository,
         task_publisher: ProcessingTaskPublisher,
+        authorization: AssetAuthorization,
     ) -> RegisterAssetInteractor:
         """Construct the asset registration workflow."""
-        return RegisterAssetInteractor(repository, task_publisher)
+        return RegisterAssetInteractor(repository, task_publisher, authorization)
 
     @provide(scope=Scope.REQUEST)
     def get_asset_interactor(self, repository: AssetRepository) -> GetAssetInteractor:

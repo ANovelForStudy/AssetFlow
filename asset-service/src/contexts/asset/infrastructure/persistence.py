@@ -23,6 +23,7 @@ from src.contexts.asset.domain.value_objects import (
 )
 from src.contexts.asset.infrastructure.base import Base
 from src.contexts.asset.infrastructure.metadata.model import MetadataRecord
+from src.contexts.collaboration.infrastructure.models import BindingRecord
 
 
 class AssetModel(Base):
@@ -49,10 +50,44 @@ class SQLAlchemyAssetRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def private_identifiers(self, owner_id: UUID) -> list[UUID]:
+        result = await self._session.scalars(
+            select(AssetModel.id)
+            .where(
+                AssetModel.owner_id == owner_id,
+                ~AssetModel.id.in_(select(BindingRecord.asset_id)),
+            )
+            .order_by(AssetModel.id)
+            .limit(10_001)
+        )
+        return list(result)
+
     async def add(self, asset: Asset) -> None:
         """Flush metadata into the transaction shared with the processing outbox."""
         self._session.add(self._to_model(asset))
         await self._session.flush()
+
+    async def list_collection(
+        self, collection_id: UUID, identifiers: list[UUID] | None, limit: int, offset: int
+    ) -> list[Asset]:
+        statement = (
+            select(AssetModel)
+            .join(BindingRecord, BindingRecord.asset_id == AssetModel.id)
+            .where(BindingRecord.collection_id == collection_id)
+        )
+        if identifiers is not None:
+            statement = statement.where(AssetModel.id.in_(identifiers))
+        rows = await self._session.scalars(
+            statement
+            .order_by(AssetModel.created_at.desc(), AssetModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        assets = [self._to_domain(row) for row in rows]
+        if identifiers is not None:
+            indexed: dict[UUID, Asset] = {asset.id: asset for asset in assets}
+            return [indexed[key] for key in identifiers if key in indexed]
+        return assets
 
     async def get(self, asset_id: AssetId) -> Asset | None:
         """Find one asset and map it back to the domain aggregate."""
@@ -81,6 +116,7 @@ class SQLAlchemyAssetRepository:
         records = await self._session.scalars(
             select(AssetModel).where(
                 AssetModel.owner_id == owner_id,
+                ~AssetModel.id.in_(select(BindingRecord.asset_id)),
                 AssetModel.id.in_(identifiers),
             )
         )
@@ -97,7 +133,10 @@ class SQLAlchemyAssetRepository:
         """Return a stable page of one owner's most recently created assets."""
         statement = (
             select(AssetModel)
-            .where(AssetModel.owner_id == owner_id)
+            .where(
+                AssetModel.owner_id == owner_id,
+                ~AssetModel.id.in_(select(BindingRecord.asset_id)),
+            )
             .order_by(AssetModel.created_at.desc())
             .limit(limit)
             .offset(offset)

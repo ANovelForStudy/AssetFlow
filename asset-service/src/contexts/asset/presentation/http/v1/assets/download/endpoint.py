@@ -8,6 +8,7 @@ from litestar import Request, Response, get
 from litestar.datastructures import State
 from litestar.exceptions import NotFoundException
 
+from src.contexts.asset.application.authorization import AssetAuthorization
 from src.contexts.asset.application.interactors import GetAssetInteractor
 from src.contexts.asset.application.storage import BinaryStorage
 from src.presentation.security import actor, authenticate
@@ -15,17 +16,18 @@ from src.presentation.security import actor, authenticate
 
 @get("/assets/{asset_id:uuid}/content", guards=[authenticate])
 @inject
-async def download(
+async def download(  # ruff: ignore[too-many-arguments] - Explicit framework dependencies and query fields.
     asset_id: UUID,
     request: Request[object, object, State],
     interactor: FromDishka[GetAssetInteractor],
+    authorization: FromDishka[AssetAuthorization],
     storage: FromDishka[BinaryStorage],
     *,
     preview: bool = False,
 ) -> Response[bytes]:
     """Send originals as attachments and generated WebP previews inline."""
     asset = await interactor.execute(asset_id)
-    actor(request).require_asset(asset, "assets:read")
+    await authorization.require_asset(actor(request), asset, "assets:read")
     key = asset.preview_object_key if preview else asset.object_key
     if key is None:
         raise NotFoundException("Preview unavailable")

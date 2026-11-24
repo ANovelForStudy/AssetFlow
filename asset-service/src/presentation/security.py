@@ -23,6 +23,7 @@ class IdentityResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: UUID
     permissions: frozenset[str]
+    username: str
 
 
 async def authenticate(
@@ -40,7 +41,7 @@ async def authenticate(
     if response.status_code != HTTP_200_OK:
         raise NotAuthorizedException("Invalid or revoked access token")
     subject = IdentityResponse.model_validate_json(response.content)
-    request.scope["user"] = Actor(subject.id, subject.permissions)
+    request.scope["user"] = Actor(subject.id, subject.permissions, subject.username)
 
 
 def actor(request: "Request[object, object, State]") -> Actor:

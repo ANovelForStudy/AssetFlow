@@ -12,6 +12,16 @@ from src.contexts.asset.domain.value_objects import AssetId, OwnerId
 class AssetRepository(Protocol):
     """Persistence port for the asset aggregate."""
 
+    async def private_identifiers(self, owner_id: UUID) -> list[UUID]:
+        """Return a bounded allowlist excluding collection-owned files."""
+        ...
+
+    async def list_collection(
+        self, collection_id: UUID, identifiers: list[UUID] | None, limit: int, offset: int
+    ) -> list[Asset]:
+        """Read assets in an already authorized collection, rechecking its bindings."""
+        ...
+
     async def add(self, asset: Asset) -> None:
         """Persist a newly registered asset."""
 

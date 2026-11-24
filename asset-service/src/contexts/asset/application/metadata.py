@@ -5,6 +5,7 @@ from uuid import UUID
 
 from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.analysis import Analysis
+from src.contexts.asset.application.authorization import AssetAuthorization
 from src.contexts.asset.application.contracts import AssetRepository
 from src.contexts.asset.application.interactors import GetAssetInteractor
 
@@ -20,11 +21,17 @@ class MetadataReader(Protocol):
 
 
 class ReadMetadata:
-    def __init__(self, repository: AssetRepository, reader: MetadataReader) -> None:
+    def __init__(
+        self,
+        repository: AssetRepository,
+        reader: MetadataReader,
+        authorization: AssetAuthorization,
+    ) -> None:
         self._repository = repository
         self._reader = reader
+        self._authorization = authorization
 
     async def execute(self, actor: Actor, asset_id: UUID) -> Analysis | None:
         asset = await GetAssetInteractor(self._repository).execute(asset_id)
-        actor.require_asset(asset, "assets:read")
+        await self._authorization.require_asset(actor, asset, "assets:read")
         return await self._reader.get(asset_id)

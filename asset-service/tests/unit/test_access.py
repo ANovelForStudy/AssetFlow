@@ -22,10 +22,10 @@ from src.contexts.asset.domain.value_objects import (
         (True, frozenset(), False),
         (False, frozenset({"assets:read"}), False),
         (False, frozenset({"assets:manage"}), False),
-        (False, frozenset({"assets:read", "assets:manage"}), True),
+        (False, frozenset({"assets:read", "assets:manage"}), False),
     ],
 )
-def test_read_access_requires_permission_and_ownership_or_management(
+def test_read_access_requires_permission_and_ownership(
     *,
     owns_asset: bool,
     permissions: frozenset[str],

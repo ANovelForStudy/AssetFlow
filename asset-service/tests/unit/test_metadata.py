@@ -9,15 +9,18 @@ from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.errors import AssetNotFoundError
 from src.contexts.asset.application.metadata import ReadMetadata
 from src.contexts.asset.domain.entities import Asset
+from src.contexts.collaboration.application.service import Collaboration
 
 
 @pytest.mark.parametrize("owns", [True, False])
 async def test_metadata_requires_asset_access(*, owns: bool) -> None:
     owner, identifier = uuid4(), uuid4()
     repository, reader = AsyncMock(), AsyncMock()
-    repository.get.return_value = Mock(spec=Asset, owner_id=owner)
+    repository.get.return_value = Mock(spec=Asset, id=identifier, owner_id=owner)
     actor = Actor(owner if owns else uuid4(), frozenset({"assets:read"}))
-    workflow = ReadMetadata(repository, reader)
+    memberships = AsyncMock()
+    memberships.asset_collection.return_value = None
+    workflow = ReadMetadata(repository, reader, Collaboration(memberships))
 
     if owns:
         await workflow.execute(actor, identifier)
@@ -34,6 +37,6 @@ async def test_deleted_asset_metadata_is_inaccessible_before_mongo_cleanup() -> 
     actor = Actor(uuid4(), frozenset({"assets:read", "assets:manage"}))
 
     with pytest.raises(AssetNotFoundError):
-        await ReadMetadata(repository, reader).execute(actor, uuid4())
+        await ReadMetadata(repository, reader, AsyncMock()).execute(actor, uuid4())
 
     reader.get.assert_not_awaited()

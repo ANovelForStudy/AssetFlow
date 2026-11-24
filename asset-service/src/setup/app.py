@@ -14,10 +14,14 @@ from src.contexts.asset.presentation.http.v1.assets.detail.endpoint import detai
 from src.contexts.asset.presentation.http.v1.assets.download.endpoint import download
 from src.contexts.asset.presentation.http.v1.assets.listing.endpoint import listing
 from src.contexts.asset.presentation.http.v1.assets.metadata.endpoint import metadata
+from src.contexts.asset.presentation.http.v1.assets.permissions.endpoint import (
+    permissions,
+)
 from src.contexts.asset.presentation.http.v1.assets.upload.endpoint import upload
 from src.contexts.asset.presentation.http.v1.internal_assets.controllers import (
     InternalAssetsController,
 )
+from src.contexts.collaboration.presentation.routes import ROUTES
 from src.presentation.health.endpoint import health
 from src.presentation.telemetry import TelemetryMiddleware
 from src.setup.ioc.providers import AssetProvider, CoreProvider
@@ -37,6 +41,8 @@ def create_app() -> Litestar:
     app = Litestar(
         middleware=[TelemetryMiddleware],
         route_handlers=[
+            *ROUTES,
+            permissions,
             health,
             deletion,
             upload,

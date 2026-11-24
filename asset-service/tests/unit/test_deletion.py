@@ -1,4 +1,4 @@
-"""Only authorized owners or managers can schedule permanent deletion."""
+"""Only authorized owners can schedule permanent deletion."""
 
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
@@ -8,6 +8,7 @@ import pytest
 from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.deletion import DeleteAsset
 from src.contexts.asset.domain.entities import Asset
+from src.contexts.collaboration.application.service import Collaboration
 
 
 @pytest.mark.asyncio
@@ -17,21 +18,23 @@ from src.contexts.asset.domain.entities import Asset
         (True, frozenset({"assets:delete"}), True),
         (True, frozenset({"assets:read"}), False),
         (False, frozenset({"assets:delete"}), False),
-        (False, frozenset({"assets:delete", "assets:manage"}), True),
+        (False, frozenset({"assets:delete", "assets:manage"}), False),
     ],
 )
-async def test_deletion_requires_permission_and_ownership_or_management(
+async def test_deletion_requires_permission_and_ownership(
     *,
     owns: bool,
     permissions: frozenset[str],
     allowed: bool,
 ) -> None:
     owner, identifier = uuid4(), uuid4()
-    asset = Mock(spec=Asset, owner_id=owner)
+    asset = Mock(spec=Asset, id=identifier, owner_id=owner)
     repository, publisher = AsyncMock(), AsyncMock()
     repository.get.return_value = asset
     actor = Actor(owner if owns else uuid4(), permissions)
-    workflow = DeleteAsset(repository, publisher)
+    memberships = AsyncMock()
+    memberships.asset_collection.return_value = None
+    workflow = DeleteAsset(repository, publisher, Collaboration(memberships))
 
     if allowed:
         await workflow.execute(actor, identifier)

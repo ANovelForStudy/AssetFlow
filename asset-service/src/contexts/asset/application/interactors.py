@@ -4,7 +4,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
+from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.analysis import Analysis
+from src.contexts.asset.application.authorization import AssetAuthorization
 from src.contexts.asset.application.contracts import (
     AssetRepository,
     ProcessingTaskPublisher,
@@ -32,6 +34,8 @@ class RegisterAssetCommand:
     content_type: str
     size_bytes: int
     object_key: str
+    collection_id: UUID | None = None
+    actor: Actor | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,9 +65,11 @@ class RegisterAssetInteractor:
         self,
         repository: AssetRepository,
         task_publisher: ProcessingTaskPublisher,
+        authorization: AssetAuthorization,
     ) -> None:
         self._repository = repository
         self._task_publisher = task_publisher
+        self._authorization = authorization
 
     async def execute(self, command: RegisterAssetCommand) -> Asset:
         """Build and persist the initial asset aggregate."""
@@ -76,6 +82,10 @@ class RegisterAssetInteractor:
         )
         asset.start_processing()
         await self._repository.add(asset)
+        if command.collection_id is not None:
+            if command.actor is None:
+                raise PermissionError("Collection upload requires an actor")
+            await self._authorization.bind(command.actor, asset.id, command.collection_id)
         await self._task_publisher.publish(
             asset_id=asset.id,
             object_key=asset.object_key.value,

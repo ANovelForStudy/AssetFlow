@@ -12,6 +12,7 @@ class Actor:
 
     id: UUID
     permissions: frozenset[str]
+    display_name: str = ""
 
     def require(self, permission: str) -> None:
         """Deny operations absent from the effective capability set."""
@@ -19,7 +20,7 @@ class Actor:
             raise PermissionError("Permission denied")
 
     def require_asset(self, asset: Asset, permission: str) -> None:
-        """Require capability and ownership, unless explicitly delegated management."""
+        """Require private ownership; global administration never bypasses it."""
         self.require(permission)
-        if asset.owner_id != self.id and "assets:manage" not in self.permissions:
+        if asset.owner_id != self.id:
             raise PermissionError("Asset access denied")

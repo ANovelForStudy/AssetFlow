@@ -1,5 +1,7 @@
 """Receive a bounded raw file body and enqueue its processing atomically."""
 
+from uuid import UUID
+
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Request, post
 from litestar.datastructures import State
@@ -21,6 +23,7 @@ async def upload(
     request: Request[object, object, State],
     filename: str,
     interactor: FromDishka[Upload],
+    collection_id: UUID | None = None,
 ) -> AssetResponse:
     """Upload a supported original; ownership comes from authentication."""
     content = bytearray()
@@ -33,5 +36,6 @@ async def upload(
         filename,
         request.headers.get("content-type", ""),
         bytes(content),
+        collection_id,
     )
     return AssetResponse.from_domain(asset)

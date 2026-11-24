@@ -15,12 +15,13 @@ async def test_search_rechecks_results_against_owner_in_database() -> None:
     identifiers = [uuid4()]
     search = AsyncMock()
     repository = AsyncMock()
-    search.find.return_value = identifiers
+    search.find_allowed.return_value = identifiers
+    repository.private_identifiers.return_value = identifiers
     repository.list_by_ids.return_value = []
 
     result = await SearchAssets(search, repository).execute(actor, "invoice", 10, 0)
 
-    search.find.assert_awaited_once_with(actor.id, "invoice", 10, 0)
+    search.find_allowed.assert_awaited_once_with(identifiers, "invoice", 10, 0)
     repository.list_by_ids.assert_awaited_once_with(actor.id, identifiers)
     assert result == []
 

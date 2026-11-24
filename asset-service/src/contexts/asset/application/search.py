@@ -18,6 +18,12 @@ class SearchUnavailableError(Exception):
 
 
 class AssetSearch(Protocol):
+    async def find_allowed(
+        self, identifiers: list[UUID], text: str, limit: int, offset: int
+    ) -> list[UUID]:
+        """Filter by authoritative allowed identifiers before ranking and pagination."""
+        ...
+
     async def find(
         self, owner_id: UUID, text: str, limit: int, offset: int
     ) -> list[UUID]:
@@ -49,5 +55,8 @@ class SearchAssets:
                     offset=offset,
                 )
             )
-        identifiers = await self._search.find(actor.id, text, limit, offset)
+        allowed = await self._repository.private_identifiers(actor.id)
+        if len(allowed) > MAX_RESULTS:
+            raise ValueError("Library exceeds the supported search window")
+        identifiers = await self._search.find_allowed(allowed, text, limit, offset)
         return await self._repository.list_by_ids(actor.id, identifiers)

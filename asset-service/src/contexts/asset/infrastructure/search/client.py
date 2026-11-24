@@ -52,6 +52,25 @@ class ElasticsearchSearch:
     async def find(
         self, owner_id: UUID, text: str, limit: int, offset: int
     ) -> list[UUID]:
+        return await self._find(
+            {"term": {"owner_id": str(owner_id)}}, text, limit, offset
+        )
+
+    async def find_allowed(
+        self, identifiers: list[UUID], text: str, limit: int, offset: int
+    ) -> list[UUID]:
+        if not identifiers:
+            return []
+        return await self._find(
+            {"ids": {"values": [str(value) for value in identifiers]}},
+            text,
+            limit,
+            offset,
+        )
+
+    async def _find(
+        self, scope: dict[str, object], text: str, limit: int, offset: int
+    ) -> list[UUID]:
         try:
             response = await self.client.post(
                 f"/{INDEX}/_search",
@@ -61,7 +80,7 @@ class ElasticsearchSearch:
                     "_source": False,
                     "query": {
                         "bool": {
-                            "filter": [{"term": {"owner_id": str(owner_id)}}],
+                            "filter": [scope],
                             "must": [
                                 {
                                     "multi_match": {
