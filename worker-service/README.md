@@ -20,7 +20,7 @@ Images use aspect-preserving thumbnails and EXIF orientation correction. PDF and
 
 `asset.events` routes durable work to `asset.process`. Transient storage/HTTP failures receive up to three delayed retries through `asset.retry` and `asset.process.retry`, with a two-second TTL. Malformed messages and exhausted retry publication paths are parked in `asset.process.dead`; processing exhaustion can instead record a failed asset after a successful callback. Inspect failure paths in `src/presentation/rabbitmq/consumer.py` before adding a replay operation.
 
-Delivery is at least once. Deterministic preview keys and idempotent callbacks make duplicate delivery safe for the current immutable-original workflow. Delete messages remove the original and preview. If deletion races with processing, a missing-asset callback causes the worker to remove its newly generated preview. Persistent cleanup failures remain visible in the dead-letter queue; automatic operator replay is not provided.
+Delivery is at least once. Deterministic preview keys and idempotent callbacks make duplicate delivery safe for the current immutable-original workflow. Delete messages remove the original and preview. If deletion races with processing, a missing-asset callback causes the worker to remove its newly generated preview. Transient cleanup failures continue retrying through the retry queue without the normal processing retry cutoff. Inspect retry queue depth and worker logs when cleanup cannot reach S3.
 
 ## Boundaries
 
@@ -51,3 +51,7 @@ uv run pytest -q
 ```
 
 Tests cover processing, preview behavior, deletion races and metadata extraction. The root deployment smoke script exercises the real RabbitMQ/S3/callback chain. There is no claim of exactly-once delivery, malware detection or production-scale throughput testing.
+
+## Revision-aware processing
+
+Messages optionally carry `version_id`; missing values fall back to `asset_id` for existing tasks. Each revision gets its own preview key and callback identity. Purging a history schedules one cleanup message per revision. Deploy this worker before upgrading the asset API to accept revision uploads. See [version lifecycle and rollout order](../docs/versions.md).

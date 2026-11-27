@@ -33,11 +33,11 @@ Public paths below include the Nginx prefix. They require a Bearer token and eff
 
 Uploads accept JPEG, PNG, WebP, GIF, PDF and text, up to 20 MiB. Personal reads require ownership. Shared files require live workspace membership; the uploader has no implicit access after removal. Global management permissions never bypass these checks. `assets:delete` is separate from upload/read permissions.
 
-`POST /internal/assets/{id}/processing-result` is private to the Docker network and requires the worker credential. It accepts terminal results idempotently. Analysis and lifecycle state commit together. A missing/deleted asset cannot be recreated by a late callback.
+`POST /internal/assets/{id}/processing-result` is private to the Docker network and requires the worker credential. It accepts terminal results idempotently. Analysis and lifecycle state commit together. A permanently purged asset cannot be recreated by a late callback; processing may finish while an asset is recoverable in trash.
 
 ## MongoDB analysis
 
-The `assetflow.analyses` collection uses the asset UUID string as `_id`. Its `analysis` object includes schema/processor versions, SHA-256, original size and media type, plus image or text-specific fields. This is a technical summary, not stored file contents. Existing already-processed assets are not backfilled.
+The `assetflow.analyses` collection uses the revision UUID string as `_id` (revision one retains the original asset UUID). Its `analysis` object includes schema/processor versions, SHA-256, original size and media type, plus image or text-specific fields. This is a technical summary, not stored file contents. Existing already-processed assets are not backfilled.
 
 The SQL `metadata_outbox` stores either a typed serialized analysis or a deletion intent. A relay locks rows, performs idempotent MongoDB replacement/deletion, then removes the SQL intent. Failed writes leave the intent for retry. Canonical authorization happens before any document read. See [the design](../docs/document-store.md) for deletion ordering and failure boundaries.
 
@@ -76,3 +76,7 @@ Container tests validate real MongoDB replacement/deletion and PostgreSQL outbox
 ## Team collaboration
 
 The collaboration context owns workspaces, scoped roles, invitations and collections in this service's PostgreSQL database. Asset registration, collection binding and outbox scheduling commit together. See [collaboration architecture and API](../docs/collaboration.md) for role matrices, concurrency guarantees, migration details and a complete walkthrough.
+
+## Versions and trash
+
+The asset aggregate owns immutable original revisions and a current content projection. `asset_versions` stores typed snapshots; processing and cleanup outboxes carry `version_id`. A local retention scheduler moves expired histories to durable worker cleanup after 30 days. UI, permissions, migration order, limitations and endpoint contracts are documented in [versions and recovery](../docs/versions.md). Upgrade workers before enabling version uploads.

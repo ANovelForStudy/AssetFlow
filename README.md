@@ -108,14 +108,14 @@ Cookie-authenticated mutations require matching Origin and CSRF cookie/header va
 | --- | --- |
 | `assets:read` | List and download owned assets and previews |
 | `assets:upload` | Upload a new asset |
-| `assets:delete` | Delete an owned asset and schedule original/preview cleanup |
+| `assets:delete` | Move an owned asset to trash; restore or permanently purge it |
 | `assets:manage` | Legacy capability; no longer bypasses resource ownership or workspace membership |
 | `users:read` / `users:manage` | List users / assign their roles |
 | `roles:read` / `roles:manage` | List roles / create or edit custom roles |
 
 New users receive `member` (`assets:read`, `assets:upload`, `assets:delete`). `viewer` grants read access; `admin` grants all implemented permissions. Personal catalogues remain private. Shared collection access uses live workspace membership, independently of global roles. Global administrators cannot read other users' files without a workspace grant. Open **Team workspaces** to create a team, invite members and upload into shared collections; see [the complete workflow](docs/collaboration.md).
 
-The interface uses effective permissions, including custom roles, for upload/delete actions and administration. It displays the signed-in roles and refreshes permissions on window focus and every 30 seconds; API authorization is checked on every protected request. Query caches are cleared on logout. A viewer with no uploaded files has an empty library until sharing or an import workflow is added.
+The interface uses effective permissions, including custom roles, for upload/delete actions and administration. It displays the signed-in roles and refreshes permissions on window focus and every 30 seconds; API authorization is checked on every protected request. Query caches are cleared on logout. A viewer with no private files has an empty personal library and can access collections through workspace invitations.
 
 ### Library and search
 
@@ -123,7 +123,7 @@ Choose large, medium, small or table view, sorting and theme in the library. Pre
 
 Elasticsearch provides filename prefix search scoped to the personal library or an authorized shared collection. SQL allowlists are applied before search pagination. It does not search document contents yet. Search updates use a separate PostgreSQL transactional outbox and may take a few seconds to appear. Results are rechecked against PostgreSQL ownership and existence before returning them. The unfiltered library remains available when Elasticsearch is down; search reports temporary unavailability. Existing assets are queued for indexing on startup. Elasticsearch is private to the Docker network, uses a generated password and a 512 MiB heap with a 1.5 GiB container memory limit.
 
-Deletion removes metadata and enqueues binary cleanup atomically. Original and preview objects are deleted asynchronously, with bounded retries and dead-letter parking on persistent failure. A preview generated concurrently with deletion is cleaned up when its callback finds the asset missing. Deleted assets are excluded from API results immediately, even while search cleanup is pending.
+Deletion now moves the whole asset history to a 30-day trash. Owners can restore personal files; workspace owners/admins can restore collection files. Permanent deletion or retention expiry atomically removes metadata and schedules cleanup for every revision. Workers retry transient cleanup failures without the processing retry cutoff. Deleted assets are excluded from API results immediately, even while search cleanup is pending. See [file versions, recovery and deployment compatibility](docs/versions.md).
 
 ### GitHub and Google
 
@@ -261,7 +261,7 @@ uv run --project auth-service python utilites/smoke.py
 uv run --project auth-service python utilites/observability.py
 ```
 
-The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL or MongoDB and are skipped unless `RUN_CONTAINER_TESTS=1`. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, MongoDB metadata, original/preview download, ownership isolation, filename search, deletion and refresh replay. It creates test accounts in the local deployment and deletes its test asset; test accounts remain. Never point it at production.
+The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL or MongoDB and are skipped unless `RUN_CONTAINER_TESTS=1`. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, MongoDB metadata, original/preview download, ownership isolation, filename search, deletion and refresh replay. It creates test accounts in the local deployment and moves its test asset to trash; accounts remain and test binaries expire after the retention period. Never point it at production.
 
 Frontend commands, from `frontend/`:
 
@@ -288,10 +288,14 @@ The monorepo contains independently locked Python environments and deployable se
 
 ## Next useful increments
 
-1. Audit trails, file versions and retention policies for shared collections.
+1. Audit trails, configurable retention policies and storage quotas for shared collections.
 2. An analysis inspector, PDF page rendering/text extraction and metadata filters.
 3. Quotas, malware scanning, upload reconciliation and a controlled retry/reprocess operation.
 4. Expand telemetry with processing outcomes, dependency spans, queue/outbox lag, log shipping and operational alerts.
 5. Kubernetes recovery exercises, ingress/TLS, measured scaling and CI image delivery.
 
 These are roadmap items, not implemented features. Infrastructure image tags and application lockfiles are explicit; automated update and vulnerability-management workflows remain an operational improvement area.
+
+### Versioned content and recovery
+
+Asset cards keep stable URLs while their originals evolve. Each revision retains its uploader, timestamp, processing outcome, preview and technical analysis. Upload a revision from an asset card, select a ready revision as current, or recover a deleted history from **Trash**. Shared collection recovery is restricted to workspace owners/admins. [Read the lifecycle design and API reference](docs/versions.md).

@@ -46,3 +46,7 @@ Unit tests use Vitest for behavior such as permissions, preferences and request 
 ## Team workspace UI
 
 `/workspaces` creates teams and collections, manages scoped member roles and issues/revokes invitations. `/join` accepts a single-use fragment-based invitation after login. `/collections/:id` lists/searches shared assets and offers uploads to editors. File detail actions come from the server's effective resource permissions, independently of global account roles. Query keys include identity and collection; previous search results are not reused across collection changes. See [the team workflow](../docs/collaboration.md).
+
+## Version history and trash
+
+Asset detail includes a paginated revision history, new-version upload, metadata inspection, original download and selection of ready content. Resource permissions control editing actions. Preview requests include the revision UUID so switching current content refreshes the displayed image. Personal trash is available from navigation; collection trash is linked for workspace owners/admins. Both restore the entire history, while permanent deletion requires explicit confirmation. See [the user workflow](../docs/versions.md).
