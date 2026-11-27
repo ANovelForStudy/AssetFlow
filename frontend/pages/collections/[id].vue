@@ -65,6 +65,15 @@ watch(writable, (value) => {
         Upload files
       </button>
     </div>
+    <NuxtLink
+      v-if="
+        !workspaces.error.value &&
+        ['owner', 'admin'].includes(workspace?.role ?? '')
+      "
+      :to="`/trash?collection=${id}`"
+      class="inline-block text-sm text-indigo-500"
+      >Collection trash</NuxtLink
+    >
     <input
       v-model="search"
       aria-label="Search collection"

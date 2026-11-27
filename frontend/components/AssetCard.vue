@@ -9,6 +9,7 @@ defineProps<{ asset: Asset }>();
     ><div class="relative aspect-[4/3] bg-slate-100 p-6">
       <AssetPreview
         :id="asset.id"
+        :version-id="asset.versionId"
         :ready="asset.status === 'ready'"
         :name="asset.name"
       />

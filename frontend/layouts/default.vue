@@ -21,6 +21,13 @@ useEventListener(window, "focus", session.refreshPrincipal);
         active-class="bg-indigo-50 text-indigo-700"
         >Team workspaces</NuxtLink
       >
+      <NuxtLink
+        v-if="session.can('assets:delete')"
+        to="/trash"
+        class="mb-4 rounded-xl p-3 text-sm"
+        active-class="bg-indigo-50 text-indigo-700"
+        >Trash</NuxtLink
+      >
       <p
         class="mb-3 text-[10px] font-semibold uppercase tracking-[.2em] text-slate-400"
       >
@@ -55,6 +62,12 @@ useEventListener(window, "focus", session.refreshPrincipal);
           <span class="ml-2 text-slate-400">/ Workspace</span></NuxtLink
         >
         <div class="flex items-center gap-4">
+          <NuxtLink
+            v-if="session.can('assets:delete')"
+            to="/trash"
+            class="text-sm lg:hidden"
+            >Trash</NuxtLink
+          >
           <NuxtLink to="/workspaces" class="text-sm lg:hidden">Teams</NuxtLink>
           <NuxtLink
             v-if="session.can('roles:read') || session.can('users:read')"

@@ -1,10 +1,15 @@
 <script setup lang="ts">
-const props = defineProps<{ id: string; ready: boolean; name: string }>();
+const props = defineProps<{
+  id: string;
+  ready: boolean;
+  name: string;
+  versionId?: string | null;
+}>();
 const api = useApi();
 const source = ref("");
 let generation = 0;
 watch(
-  () => [props.id, props.ready],
+  () => [props.id, props.ready, props.versionId],
   async () => {
     const current = ++generation;
     if (source.value) URL.revokeObjectURL(source.value);
@@ -12,7 +17,7 @@ watch(
     if (!props.ready) return;
     try {
       const blob = await api<Blob>(
-        `/api/assets/${props.id}/content?preview=true`,
+        `/api/assets/${props.id}/content?preview=true${props.versionId ? `&version_id=${props.versionId}` : ""}`,
         { responseType: "blob" },
       );
       if (current === generation) source.value = URL.createObjectURL(blob);

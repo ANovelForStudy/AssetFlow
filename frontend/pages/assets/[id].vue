@@ -56,6 +56,7 @@ async function download(): Promise<void> {
       <div class="aspect-square rounded-2xl bg-slate-100 p-10">
         <AssetPreview
           :id="id"
+          :version-id="asset.current_version_id"
           :ready="asset.status === 'ready'"
           :name="asset.original_filename"
         />
@@ -97,7 +98,7 @@ async function download(): Promise<void> {
           class="ml-3 rounded-xl border border-rose-300 px-6 py-3 text-sm text-rose-600"
           @click="confirmingDelete = true"
         >
-          Delete asset
+          Move to trash
         </button>
         <div
           v-if="
@@ -109,16 +110,17 @@ async function download(): Promise<void> {
           aria-label="Confirm asset deletion"
           class="mt-5 rounded-xl border border-rose-300 p-4"
         >
-          <p>Delete this asset and its original file permanently?</p>
+          <p>
+            Move this asset and all its versions to the trash? You can restore
+            them for 30 days.
+          </p>
           <div class="mt-4 flex gap-4">
             <button
               :disabled="deleting"
               class="rounded-lg bg-rose-600 px-4 py-2 text-white"
               @click="removeAsset"
             >
-              {{
-                deleting ? "Deleting…" : "Delete permanently"
-              }}</button><button
+              {{ deleting ? "Deleting…" : "Move to trash" }}</button><button
               :disabled="deleting"
               @click="confirmingDelete = false"
             >
@@ -133,5 +135,14 @@ async function download(): Promise<void> {
       Asset unavailable or access denied.
     </p>
     <p v-else class="mt-8">Loading asset…</p>
+    <VersionsHistory
+      v-if="asset && !loadingError"
+      :asset-id="id"
+      :current-id="asset.current_version_id"
+      :editable="
+        !permissions.error.value &&
+        Boolean(permissions.data.value?.includes('assets:upload'))
+      "
+    />
   </section>
 </template>
