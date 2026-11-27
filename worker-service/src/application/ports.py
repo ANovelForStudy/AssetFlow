@@ -43,11 +43,18 @@ class ProcessingResults(Protocol):
     """Report processing outcomes to the asset owner service."""
 
     def mark_ready(
-        self, *, asset_id: str, preview_object_key: str, analysis: Analysis | None = None
+        self,
+        *,
+        asset_id: str,
+        preview_object_key: str,
+        analysis: Analysis | None = None,
+        version_id: str | None = None,
     ) -> None:
         """Record a successful result idempotently."""
         ...
 
-    def mark_failed(self, *, asset_id: str, processing_error: str) -> None:
+    def mark_failed(
+        self, *, asset_id: str, processing_error: str, version_id: str | None = None
+    ) -> None:
         """Record a terminal processing failure idempotently."""
         ...

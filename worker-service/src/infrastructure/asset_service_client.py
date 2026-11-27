@@ -22,7 +22,12 @@ class AssetServiceClient:
         self._client.close()
 
     def mark_ready(
-        self, *, asset_id: str, preview_object_key: str, analysis: Analysis | None = None
+        self,
+        *,
+        asset_id: str,
+        preview_object_key: str,
+        analysis: Analysis | None = None,
+        version_id: str | None = None,
     ) -> None:
         """Tell asset-service that a preview was stored successfully."""
         response = self._client.post(
@@ -30,6 +35,7 @@ class AssetServiceClient:
             headers=carrier(),
             json={
                 "status": "ready",
+                "version_id": version_id,
                 "preview_object_key": preview_object_key,
                 "analysis": asdict(analysis) if analysis is not None else None,
             },
@@ -38,11 +44,17 @@ class AssetServiceClient:
             raise AssetRemovedError
         response.raise_for_status()
 
-    def mark_failed(self, *, asset_id: str, processing_error: str) -> None:
+    def mark_failed(
+        self, *, asset_id: str, processing_error: str, version_id: str | None = None
+    ) -> None:
         """Tell asset-service that processing failed permanently."""
         response = self._client.post(
             f"/internal/assets/{asset_id}/processing-result",
-            json={"status": "failed", "processing_error": processing_error},
+            json={
+                "status": "failed",
+                "processing_error": processing_error,
+                "version_id": version_id,
+            },
             headers=carrier(),
         )
         if response.status_code == httpx.codes.NOT_FOUND:

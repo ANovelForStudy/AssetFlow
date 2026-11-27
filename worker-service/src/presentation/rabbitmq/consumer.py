@@ -34,12 +34,14 @@ RETRY_DELAY_MS = 2_000
 async def publish_for_retry(
     message: aio_pika.abc.AbstractIncomingMessage,
     retry_exchange: aio_pika.abc.AbstractExchange,
+    *,
+    forever: bool = False,
 ) -> None:
     """Acknowledge a failed delivery after parking a durable retry copy."""
     headers = dict(message.headers or {})
     retries = headers.get("x-retry-count", 0)
     retry_count = retries if isinstance(retries, int) else 0
-    headers["x-retry-count"] = retry_count + 1
+    headers["x-retry-count"] = min(retry_count + 1, MAX_RETRIES + 1)
     await retry_exchange.publish(
         aio_pika.Message(
             body=message.body,
@@ -47,7 +49,7 @@ async def publish_for_retry(
             headers=headers,
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
         ),
-        routing_key=PROCESSING_QUEUE if retry_count < MAX_RETRIES else "dead",
+        routing_key=PROCESSING_QUEUE if forever or retry_count < MAX_RETRIES else "dead",
         mandatory=True,
     )
     await message.ack()
@@ -108,16 +110,9 @@ async def _handle_message(
         OSError,
         ValueError,
     ):
-        try:
-            await asyncio.to_thread(
-                asset_service_client.mark_failed,
-                asset_id=payload.asset_id,
-                processing_error="The original could not be processed",
-            )
-        except httpx.HTTPError:
-            await publish_for_retry(message, retry_exchange)
-        else:
-            await message.ack()
+        await _report_processing_failure(
+            message, retry_exchange, asset_service_client, payload
+        )
     except (BotoCoreError, ClientError, httpx.HTTPError):
         headers = message.headers or {}
         retries = headers.get("x-retry-count", 0)
@@ -127,6 +122,7 @@ async def _handle_message(
                 await asyncio.to_thread(
                     asset_service_client.mark_failed,
                     asset_id=payload.asset_id,
+                    version_id=payload.version_id,
                     processing_error="Processing dependencies remained unavailable",
                 )
             except httpx.HTTPError:
@@ -134,10 +130,35 @@ async def _handle_message(
             else:
                 await message.ack()
             return
-        await publish_for_retry(message, retry_exchange)
+        await publish_for_retry(
+            message, retry_exchange, forever=payload.operation == "delete"
+        )
     else:
         await message.ack()
         logger.bind(asset_id=payload.asset_id).info("Asset processing completed")
+
+
+async def _report_processing_failure(
+    message: aio_pika.abc.AbstractIncomingMessage,
+    retry_exchange: aio_pika.abc.AbstractExchange,
+    asset_service_client: AssetServiceClient,
+    payload: ProcessAssetMessage,
+) -> None:
+    """Retain cleanup deliveries; report terminal content errors to the asset API."""
+    if payload.operation == "delete":
+        await publish_for_retry(message, retry_exchange, forever=True)
+        return
+    try:
+        await asyncio.to_thread(
+            asset_service_client.mark_failed,
+            asset_id=payload.asset_id,
+            version_id=payload.version_id,
+            processing_error="The original could not be processed",
+        )
+    except httpx.HTTPError:
+        await publish_for_retry(message, retry_exchange)
+    else:
+        await message.ack()
 
 
 async def _consume() -> None:

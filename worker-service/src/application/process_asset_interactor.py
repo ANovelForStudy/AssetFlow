@@ -44,7 +44,9 @@ class ProcessAssetInteractor:
             raise UnsupportedAssetError(f"Unsupported message version: {message.version}")
         if message.operation == "delete":
             self._storage.remove(message.object_key)
-            self._storage.remove(f"previews/{message.asset_id}/thumbnail.webp")
+            self._storage.remove(
+                f"previews/{message.version_id or message.asset_id}/thumbnail.webp"
+            )
             return
         if message.operation != "process":
             raise UnsupportedAssetError("Unsupported operation")
@@ -56,9 +58,12 @@ class ProcessAssetInteractor:
         try:
             original = self._storage.download(message.object_key)
         except OriginalMissingError:
-            self._storage.remove(f"previews/{message.asset_id}/thumbnail.webp")
+            self._storage.remove(
+                f"previews/{message.version_id or message.asset_id}/thumbnail.webp"
+            )
             self._asset_service_client.mark_failed(
                 asset_id=message.asset_id,
+                version_id=message.version_id,
                 processing_error="Original file is unavailable",
             )
             return
@@ -67,7 +72,7 @@ class ProcessAssetInteractor:
             if message.content_type.startswith("image/")
             else self._preview_generator.document_thumbnail(message.content_type)
         )
-        preview_key = f"previews/{message.asset_id}/thumbnail.webp"
+        preview_key = f"previews/{message.version_id or message.asset_id}/thumbnail.webp"
         self._storage.upload(
             key=preview_key,
             data=thumbnail,
@@ -76,6 +81,7 @@ class ProcessAssetInteractor:
         try:
             self._asset_service_client.mark_ready(
                 asset_id=message.asset_id,
+                version_id=message.version_id,
                 preview_object_key=preview_key,
                 analysis=self._metadata_extractor.extract(original, message.content_type),
             )
