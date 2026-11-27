@@ -1,4 +1,4 @@
-"""Only authorized owners can schedule permanent deletion."""
+"""Only authorized owners can move private assets to the trash."""
 
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
@@ -28,20 +28,26 @@ async def test_deletion_requires_permission_and_ownership(
     allowed: bool,
 ) -> None:
     owner, identifier = uuid4(), uuid4()
-    asset = Mock(spec=Asset, id=identifier, owner_id=owner)
+    asset = Mock(
+        spec=Asset,
+        id=identifier,
+        owner_id=owner,
+        deleted_at=None,
+        current_version_id=None,
+    )
     repository, publisher = AsyncMock(), AsyncMock()
     repository.get.return_value = asset
     actor = Actor(owner if owns else uuid4(), permissions)
     memberships = AsyncMock()
     memberships.asset_collection.return_value = None
-    workflow = DeleteAsset(repository, publisher, Collaboration(memberships))
+    workflow = DeleteAsset(repository, Collaboration(memberships))
 
     if allowed:
         await workflow.execute(actor, identifier)
-        repository.remove.assert_awaited_once_with(asset)
-        publisher.cleanup.assert_awaited_once_with(asset)
+        repository.update.assert_awaited_once_with(asset)
+        publisher.cleanup.assert_not_awaited()
     else:
         with pytest.raises(PermissionError):
             await workflow.execute(actor, identifier)
-        repository.remove.assert_not_awaited()
+        repository.update.assert_not_awaited()
         publisher.cleanup.assert_not_awaited()

@@ -24,19 +24,26 @@ async def download(  # ruff: ignore[too-many-arguments] - Explicit framework dep
     storage: FromDishka[BinaryStorage],
     *,
     preview: bool = False,
+    version_id: UUID | None = None,
 ) -> Response[bytes]:
     """Send originals as attachments and generated WebP previews inline."""
     asset = await interactor.execute(asset_id)
     await authorization.require_asset(actor(request), asset, "assets:read")
-    key = asset.preview_object_key if preview else asset.object_key
+    version = asset.version(version_id) if version_id is not None else None
+    key = (
+        (version.preview_object_key if preview else version.object_key)
+        if version
+        else (
+            asset.preview_object_key.value
+            if preview and asset.preview_object_key
+            else (None if preview else asset.object_key.value)
+        )
+    )
     if key is None:
         raise NotFoundException("Preview unavailable")
-    content = await storage.read(key.value)
-    disposition = (
-        "inline"
-        if preview
-        else f"attachment; filename*=UTF-8''{quote(asset.original_filename.value)}"
-    )
+    content = await storage.read(key)
+    filename = quote(version.filename if version else asset.original_filename.value)
+    disposition = "inline" if preview else f"attachment; filename*=UTF-8''{filename}"
     return Response(
         content,
         media_type="image/webp" if preview else "application/octet-stream",

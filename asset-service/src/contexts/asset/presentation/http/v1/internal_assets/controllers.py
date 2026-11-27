@@ -42,12 +42,14 @@ class InternalAssetsController(Controller):
             raise NotAuthorizedException("Worker authentication required")
         if (
             data.preview_object_key is not None
-            and data.preview_object_key != f"previews/{asset_id}/thumbnail.webp"
+            and data.preview_object_key
+            != f"previews/{data.version_id or asset_id}/thumbnail.webp"
         ):
             raise ValueError("Invalid preview key")
         asset = await interactor.execute(
             RecordProcessingResultCommand(
                 asset_id=asset_id,
+                version_id=data.version_id,
                 status=data.status,
                 preview_object_key=data.preview_object_key,
                 processing_error=data.processing_error,

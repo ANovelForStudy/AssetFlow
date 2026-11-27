@@ -145,6 +145,10 @@ class Collaboration:
         role = await self.collection_role(actor, collection_id)
         role.require("assets:upload")
 
+    async def require_recovery(self, actor: Actor, collection_id: UUID) -> None:
+        role = await self.collection_role(actor, collection_id)
+        role.require("assets:restore")
+
     async def bind(self, actor: Actor, asset_id: UUID, collection_id: UUID) -> None:
         await self.require_collection(actor, collection_id)
         await self._repository.bind(asset_id, collection_id)

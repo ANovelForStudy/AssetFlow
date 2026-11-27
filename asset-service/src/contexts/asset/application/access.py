@@ -21,6 +21,10 @@ class Actor:
 
     def require_asset(self, asset: Asset, permission: str) -> None:
         """Require private ownership; global administration never bypasses it."""
-        self.require(permission)
+        self.require(
+            "assets:delete"
+            if permission in {"assets:restore", "assets:purge"}
+            else permission
+        )
         if asset.owner_id != self.id:
             raise PermissionError("Asset access denied")

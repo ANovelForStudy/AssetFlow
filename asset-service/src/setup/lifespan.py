@@ -14,6 +14,7 @@ from src.contexts.asset.infrastructure.metadata.relay import project_metadata
 from src.contexts.asset.infrastructure.outbox.relay import relay
 from src.contexts.asset.infrastructure.search.client import ElasticsearchSearch
 from src.contexts.asset.infrastructure.search.relay import project
+from src.contexts.asset.infrastructure.versions.retention import retain
 from src.infrastructure.telemetry import start_telemetry
 from src.setup.config import Settings
 from src.setup.logging import configure_logging
@@ -32,10 +33,14 @@ async def lifespan(app: Litestar) -> AsyncGenerator[None]:
         search = await app.state.dishka_container.get(ElasticsearchSearch)
         projection = asyncio.create_task(project(sessions, search))
         store = await app.state.dishka_container.get(MongoMetadata)
+        retention = asyncio.create_task(retain(sessions))
         metadata = asyncio.create_task(project_metadata(sessions, store))
         try:
             yield
         finally:
+            retention.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await retention
             task.cancel()
             projection.cancel()
             metadata.cancel()

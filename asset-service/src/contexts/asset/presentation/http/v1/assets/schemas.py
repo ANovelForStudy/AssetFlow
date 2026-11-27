@@ -32,6 +32,9 @@ class AssetResponse(msgspec.Struct, kw_only=True):
     processing_error: str | None
     created_at: datetime
     updated_at: datetime
+    current_version_id: UUID | None = None
+    deleted_at: datetime | None = None
+    purge_after: datetime | None = None
 
     @classmethod
     def from_domain(cls, asset: Asset) -> "AssetResponse":
@@ -52,4 +55,7 @@ class AssetResponse(msgspec.Struct, kw_only=True):
             processing_error=asset.processing_error,
             created_at=asset.created_at,
             updated_at=asset.updated_at,
+            current_version_id=asset.current_version_id,
+            deleted_at=asset.deleted_at,
+            purge_after=asset.purge_after,
         )

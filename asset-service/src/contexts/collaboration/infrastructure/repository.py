@@ -6,6 +6,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.contexts.asset.infrastructure.persistence import AssetModel
 from src.contexts.collaboration.application.contracts import (
     Collection,
     Invitation,
@@ -124,7 +125,11 @@ class SQLCollaboration:
     async def identifiers(self, collection_id: UUID) -> list[UUID]:
         rows = await self._session.scalars(
             select(BindingRecord.asset_id)
-            .where(BindingRecord.collection_id == collection_id)
+            .join(AssetModel, AssetModel.id == BindingRecord.asset_id)
+            .where(
+                BindingRecord.collection_id == collection_id,
+                AssetModel.deleted_at.is_(None),
+            )
             .order_by(BindingRecord.asset_id)
             .limit(10_001)
         )

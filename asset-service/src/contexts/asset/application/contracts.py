@@ -37,8 +37,24 @@ class AssetRepository(Protocol):
     ) -> Sequence[Asset]:
         """List a page of assets owned by one user."""
 
-    async def update(self, asset: Asset, *, analysis: Analysis | None = None) -> None:
+    async def update(
+        self,
+        asset: Asset,
+        *,
+        analysis: Analysis | None = None,
+        version_id: UUID | None = None,
+    ) -> None:
         """Persist an existing asset after a state transition."""
+
+    async def stage(self, asset: Asset) -> None:
+        """Stage aggregate changes in the publisher's transaction."""
+        ...
+
+    async def trash(
+        self, owner_id: UUID, collection_id: UUID | None, limit: int, offset: int
+    ) -> list[Asset]:
+        """List deleted assets in an authorized private or collection scope."""
+        ...
 
     async def remove(self, asset: Asset) -> None:
         """Stage metadata removal in the current transaction."""
@@ -56,6 +72,7 @@ class ProcessingTaskPublisher(Protocol):
         asset_id: UUID,
         object_key: str,
         content_type: str,
+        version_id: UUID | None = None,
     ) -> None:
         """Publish a versioned processing task after metadata is committed."""
 

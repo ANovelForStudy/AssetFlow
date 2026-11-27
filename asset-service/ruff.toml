@@ -27,6 +27,8 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
+# Alembic discovers migration scripts by path, without Python packages.
+"alembic/**/*.py" = ["INP001"]
 "tests/**/*.py" = ["INP001", "S101", "PLR2004"]
 "src/setup/ioc/providers.py" = ["ASYNC119"]
 

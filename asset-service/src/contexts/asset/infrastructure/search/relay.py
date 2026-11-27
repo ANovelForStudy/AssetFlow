@@ -48,7 +48,7 @@ async def refresh_batch(
     for record in records:
         asset = await session.get(AssetModel, record.asset_id)
         path = f"/{INDEX}/_doc/{record.asset_id}"
-        if asset is None:
+        if asset is None or asset.deleted_at is not None:
             response = await search.client.delete(path)
             if response.status_code != httpx.codes.NOT_FOUND:
                 response.raise_for_status()

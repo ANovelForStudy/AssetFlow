@@ -17,7 +17,25 @@ from src.contexts.asset.presentation.http.v1.assets.metadata.endpoint import met
 from src.contexts.asset.presentation.http.v1.assets.permissions.endpoint import (
     permissions,
 )
+from src.contexts.asset.presentation.http.v1.assets.trash.listing.endpoint import (
+    trash_listing,
+)
+from src.contexts.asset.presentation.http.v1.assets.trash.purge.endpoint import (
+    trash_purge,
+)
+from src.contexts.asset.presentation.http.v1.assets.trash.restoration.endpoint import (
+    trash_restoration,
+)
 from src.contexts.asset.presentation.http.v1.assets.upload.endpoint import upload
+from src.contexts.asset.presentation.http.v1.assets.versions.listing.endpoint import (
+    versions_listing,
+)
+from src.contexts.asset.presentation.http.v1.assets.versions.selection.endpoint import (
+    versions_selection,
+)
+from src.contexts.asset.presentation.http.v1.assets.versions.upload.endpoint import (
+    versions_upload,
+)
 from src.contexts.asset.presentation.http.v1.internal_assets.controllers import (
     InternalAssetsController,
 )
@@ -42,6 +60,12 @@ def create_app() -> Litestar:
         middleware=[TelemetryMiddleware],
         route_handlers=[
             *ROUTES,
+            versions_listing,
+            versions_selection,
+            versions_upload,
+            trash_listing,
+            trash_restoration,
+            trash_purge,
             permissions,
             health,
             deletion,

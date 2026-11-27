@@ -17,6 +17,7 @@ async def metadata(
     asset_id: UUID,
     request: Request[object, object, State],
     interactor: FromDishka[ReadMetadata],
+    version_id: UUID | None = None,
 ) -> Analysis | None:
     """Return metadata, or null while processing or projection is pending."""
-    return await interactor.execute(actor(request), asset_id)
+    return await interactor.execute(actor(request), asset_id, version_id)

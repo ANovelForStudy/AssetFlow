@@ -16,6 +16,10 @@ class AssetAuthorization(Protocol):
         """Require permission to upload into a collection."""
         ...
 
+    async def require_recovery(self, actor: Actor, collection_id: UUID) -> None:
+        """Require permission to inspect and recover a collection's trash."""
+        ...
+
     async def bind(self, actor: Actor, asset_id: UUID, collection_id: UUID) -> None:
         """Stage collection ownership within the asset upload transaction."""
         ...

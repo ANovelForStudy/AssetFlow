@@ -5,6 +5,7 @@ from src.contexts.asset.infrastructure.metadata.model import MetadataRecord
 from src.contexts.asset.infrastructure.outbox.model import OutboxRecord
 from src.contexts.asset.infrastructure.persistence import AssetModel
 from src.contexts.asset.infrastructure.search.model import SearchRecord
+from src.contexts.asset.infrastructure.versions.model import VersionRecord
 from src.contexts.collaboration.infrastructure.models import (
     BindingRecord,
     CollectionRecord,
@@ -23,5 +24,6 @@ __all__ = [
     "MetadataRecord",
     "OutboxRecord",
     "SearchRecord",
+    "VersionRecord",
     "WorkspaceRecord",
 ]

@@ -16,7 +16,13 @@ from src.contexts.collaboration.application.service import Collaboration
 async def test_metadata_requires_asset_access(*, owns: bool) -> None:
     owner, identifier = uuid4(), uuid4()
     repository, reader = AsyncMock(), AsyncMock()
-    repository.get.return_value = Mock(spec=Asset, id=identifier, owner_id=owner)
+    repository.get.return_value = Mock(
+        spec=Asset,
+        id=identifier,
+        owner_id=owner,
+        deleted_at=None,
+        current_version_id=None,
+    )
     actor = Actor(owner if owns else uuid4(), frozenset({"assets:read"}))
     memberships = AsyncMock()
     memberships.asset_collection.return_value = None

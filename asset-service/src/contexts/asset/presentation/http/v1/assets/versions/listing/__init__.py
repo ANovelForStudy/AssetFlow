@@ -1,0 +1,1 @@
+"""Asset lifecycle endpoint package."""

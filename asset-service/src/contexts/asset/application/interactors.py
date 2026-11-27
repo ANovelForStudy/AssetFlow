@@ -53,6 +53,7 @@ class RecordProcessingResultCommand:
 
     asset_id: UUID
     status: str
+    version_id: UUID | None = None
     preview_object_key: str | None = None
     processing_error: str | None = None
     analysis: Analysis | None = None
@@ -81,6 +82,7 @@ class RegisterAssetInteractor:
             object_key=ObjectKey(command.object_key),
         )
         asset.start_processing()
+        asset.initialize_version(command.actor.display_name if command.actor else "")
         await self._repository.add(asset)
         if command.collection_id is not None:
             if command.actor is None:
@@ -103,7 +105,7 @@ class GetAssetInteractor:
     async def execute(self, asset_id: UUID) -> Asset:
         """Return the asset or make the absence explicit to the caller."""
         asset = await self._repository.get(AssetId(asset_id))
-        if asset is None:
+        if asset is None or asset.deleted_at is not None:
             raise AssetNotFoundError(f"Asset {asset_id} was not found")
         return asset
 
@@ -139,26 +141,29 @@ class RecordProcessingResultInteractor:
         if asset is None:
             raise AssetNotFoundError(f"Asset {command.asset_id} was not found")
 
-        if asset.status.value in {"ready", "failed"}:
+        asset.initialize_version()
+        identifier = command.version_id or command.asset_id
+        version = asset.version(identifier)
+        if version.status.value in {"ready", "failed"}:
             return asset
-
         if command.analysis is not None and (
             command.status != "ready"
-            or command.analysis.media_type != asset.content_type.value
-            or command.analysis.size_bytes != asset.size.value
+            or command.analysis.media_type != version.content_type
+            or command.analysis.size_bytes != version.size_bytes
         ):
-            raise ValueError("Analysis does not match the asset")
-
-        if command.status == "ready":
-            if command.preview_object_key is None:
-                raise ValueError("preview_object_key is required for a ready result")
-            asset.mark_ready(ObjectKey(command.preview_object_key))
-        elif command.status == "failed":
-            if command.processing_error is None:
-                raise ValueError("processing_error is required for a failed result")
-            asset.mark_failed(command.processing_error)
-        else:
-            raise ValueError("status must be ready or failed")
-
-        await self._repository.update(asset, analysis=command.analysis)
+            raise ValueError("Analysis does not match the version")
+        if command.status not in {"ready", "failed"}:
+            raise ValueError("Invalid processing status")
+        if command.status == "ready" and command.preview_object_key is None:
+            raise ValueError("Preview is required")
+        if command.status == "failed" and (
+            command.processing_error is None or not command.processing_error.strip()
+        ):
+            raise ValueError("Failure reason is required")
+        asset.complete_version(
+            identifier, command.preview_object_key, command.processing_error
+        )
+        await self._repository.update(
+            asset, analysis=command.analysis, version_id=identifier
+        )
         return asset

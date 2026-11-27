@@ -23,8 +23,15 @@ async def permissions(
     subject = actor(request)
     await authorization.require_asset(subject, asset, "assets:read")
     result = ["assets:read"]
-    try:
-        await authorization.require_asset(subject, asset, "assets:delete")
-    except PermissionError:
-        return result
-    return [*result, "assets:delete"]
+    for permission in (
+        "assets:delete",
+        "assets:upload",
+        "assets:restore",
+        "assets:purge",
+    ):
+        try:
+            await authorization.require_asset(subject, asset, permission)
+        except PermissionError:
+            continue
+        result.append(permission)
+    return result

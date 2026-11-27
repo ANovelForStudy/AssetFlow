@@ -30,7 +30,9 @@ from src.contexts.asset.application.interactors import (
 from src.contexts.asset.application.metadata import MetadataReader, ReadMetadata
 from src.contexts.asset.application.search import AssetSearch, SearchAssets
 from src.contexts.asset.application.storage import BinaryStorage
+from src.contexts.asset.application.trash import Trash
 from src.contexts.asset.application.upload import Upload
+from src.contexts.asset.application.versions import Versions
 from src.contexts.asset.infrastructure.metadata.client import MongoMetadata
 from src.contexts.asset.infrastructure.outbox.publisher import OutboxPublisher
 from src.contexts.asset.infrastructure.persistence import SQLAlchemyAssetRepository
@@ -105,6 +107,8 @@ class AssetProvider(Provider):
     def authorization(self, service: Collaboration) -> AssetAuthorization:
         return service
 
+    versions = provide(Versions, scope=Scope.REQUEST)
+    trash = provide(Trash, scope=Scope.REQUEST)
     delete_asset = provide(DeleteAsset, scope=Scope.REQUEST)
     search_assets = provide(SearchAssets, scope=Scope.REQUEST)
     read_metadata = provide(ReadMetadata, scope=Scope.REQUEST)

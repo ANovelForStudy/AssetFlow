@@ -31,7 +31,11 @@ class ReadMetadata:
         self._reader = reader
         self._authorization = authorization
 
-    async def execute(self, actor: Actor, asset_id: UUID) -> Analysis | None:
+    async def execute(
+        self, actor: Actor, asset_id: UUID, version_id: UUID | None = None
+    ) -> Analysis | None:
         asset = await GetAssetInteractor(self._repository).execute(asset_id)
         await self._authorization.require_asset(actor, asset, "assets:read")
-        return await self._reader.get(asset_id)
+        if version_id is not None:
+            asset.version(version_id)
+        return await self._reader.get(version_id or asset.current_version_id or asset_id)
