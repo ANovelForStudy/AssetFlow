@@ -1,6 +1,7 @@
 """Add workspaces, membership, invitations and collection ownership."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "0005_collaboration"

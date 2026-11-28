@@ -20,9 +20,13 @@ foreach ($currentService in $services) {
         if ($LASTEXITCODE -ne 0) { $failed = $true }
         uv run mypy src tests
         if ($LASTEXITCODE -ne 0) { $failed = $true }
-        uv run ruff check src tests
+        $ruffPaths = @('src', 'tests', 'pyproject.toml')
+        if (Test-Path -LiteralPath 'alembic' -PathType Container) {
+            $ruffPaths += 'alembic'
+        }
+        uv run ruff check @ruffPaths
         if ($LASTEXITCODE -ne 0) { $failed = $true }
-        uv run ruff format --check src tests
+        uv run ruff format --check @ruffPaths
         if ($LASTEXITCODE -ne 0) { $failed = $true }
         uv run lint-imports
         if ($LASTEXITCODE -ne 0) { $failed = $true }

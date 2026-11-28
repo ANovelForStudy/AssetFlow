@@ -1,6 +1,7 @@
 """Add the transactional document projection outbox."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "0004"

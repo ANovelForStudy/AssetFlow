@@ -12,6 +12,7 @@ target-version = "py313"
 include = [
     "src/**/*.py",
     "tests/**/*.py",
+    "alembic/**/*.py",
     "pyproject.toml",
 ]
 
@@ -63,6 +64,8 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
+# Alembic loads these scripts by path.
+"alembic/**/*.py" = ["INP001"]
 # FastAPI guarantees closure of request-scoped yield dependencies.
 "src/presentation/http/dependencies.py" = ["ASYNC119"]
 # OAuth's literal token_type is a public protocol constant, not a password.

@@ -5,7 +5,7 @@ line-length = 90
 indent-width = 4
 target-version = "py313"
 
-include = ["src/**/*.py", "tests/**/*.py", "pyproject.toml"]
+include = ["src/**/*.py", "tests/**/*.py", "alembic/**/*.py", "pyproject.toml"]
 
 [format]
 quote-style = "double"

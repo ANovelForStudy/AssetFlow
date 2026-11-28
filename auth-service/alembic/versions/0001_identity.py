@@ -1,6 +1,7 @@
 """Create identity, authorization and refresh-family tables."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "0001"
@@ -26,20 +27,38 @@ def upgrade() -> None:
     )
     op.create_table(
         "memberships",
-        sa.Column("user_id", sa.Uuid(), sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
-        sa.Column("role", sa.String(63), sa.ForeignKey("roles.name", ondelete="CASCADE"), primary_key=True),
+        sa.Column(
+            "user_id",
+            sa.Uuid(),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column(
+            "role",
+            sa.String(63),
+            sa.ForeignKey("roles.name", ondelete="CASCADE"),
+            primary_key=True,
+        ),
     )
     op.create_table(
         "sessions",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("user_id", sa.Uuid(), sa.ForeignKey("users.id"), nullable=False, index=True),
+        sa.Column(
+            "user_id", sa.Uuid(), sa.ForeignKey("users.id"), nullable=False, index=True
+        ),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("revoked", sa.Boolean(), nullable=False),
     )
     op.create_table(
         "refresh_tokens",
         sa.Column("digest", sa.String(64), primary_key=True),
-        sa.Column("session_id", sa.Uuid(), sa.ForeignKey("sessions.id"), nullable=False, index=True),
+        sa.Column(
+            "session_id",
+            sa.Uuid(),
+            sa.ForeignKey("sessions.id"),
+            nullable=False,
+            index=True,
+        ),
         sa.Column("used", sa.Boolean(), nullable=False),
     )
     op.create_table(
@@ -54,5 +73,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for name in ("authorization_codes", "refresh_tokens", "sessions", "memberships", "roles", "users"):
+    for name in (
+        "authorization_codes",
+        "refresh_tokens",
+        "sessions",
+        "memberships",
+        "roles",
+        "users",
+    ):
         op.drop_table(name)
