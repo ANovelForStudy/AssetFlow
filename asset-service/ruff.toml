@@ -22,7 +22,6 @@ ignore = [
     "EM101", "EM102", # Domain errors intentionally carry explicit messages.
     "PLC2801", # Frozen value objects normalise their values during construction.
     "PLR6301", # Framework controller and provider methods require ``self``.
-    "T201", # The temporary CLI version command deliberately writes to stdout.
     "TRY003", # Domain error messages are clearer at the violated invariant.
 ]
 

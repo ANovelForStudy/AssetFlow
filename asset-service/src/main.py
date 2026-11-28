@@ -5,12 +5,8 @@ import argparse
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="asset-service")
-    parser.add_argument("--version", action="store_true", help="print version")
-    args = parser.parse_args()
-
-    if args.version:
-        print("asset-service 0.1.0")
-        return 0
+    parser.add_argument("--version", action="version", version="asset-service 0.1.0")
+    parser.parse_args()
     return 0
 
 
