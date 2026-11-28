@@ -108,3 +108,43 @@ async def test_retries_are_bounded_before_acknowledging(
     assert exchange.publish.call_args.kwargs["routing_key"] == destination
     assert exchange.publish.call_args.kwargs["mandatory"] is True
     message.ack.assert_awaited_once()
+
+
+@pytest.mark.regression
+async def test_failed_cleanup_is_retained_even_after_processing_retry_limit() -> None:
+    message = Mock(
+        body=b'{"version":1,"asset_id":"asset","object_key":"key","content_type":"text/plain","operation":"delete"}',
+        headers={"x-retry-count": 4},
+        ack=AsyncMock(),
+    )
+    exchange = Mock(publish=AsyncMock())
+    interactor = Mock(execute=Mock(side_effect=OSError("Storage unavailable")))
+    client = Mock()
+
+    await handle_message(
+        cast("AbstractIncomingMessage", message),
+        cast("AbstractExchange", exchange),
+        cast("ProcessAssetInteractor", interactor),
+        cast("AssetServiceClient", client),
+    )
+
+    assert exchange.publish.call_args.kwargs["routing_key"] == "asset.process"
+    client.mark_failed.assert_not_called()
+    message.ack.assert_awaited_once()
+
+
+async def test_malformed_delivery_is_parked_without_processing() -> None:
+    message = Mock(body=b"invalid json", headers={}, ack=AsyncMock())
+    exchange = Mock(publish=AsyncMock())
+    interactor = Mock()
+
+    await handle_message(
+        cast("AbstractIncomingMessage", message),
+        cast("AbstractExchange", exchange),
+        cast("ProcessAssetInteractor", interactor),
+        cast("AssetServiceClient", Mock()),
+    )
+
+    assert exchange.publish.call_args.kwargs["routing_key"] == "dead"
+    interactor.execute.assert_not_called()
+    message.ack.assert_awaited_once()

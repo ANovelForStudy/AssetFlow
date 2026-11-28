@@ -30,9 +30,26 @@ dev = [
     "hypothesis>=6.170.13",
     "boto3-stubs[s3]>=1.44.2",
     "testcontainers[mongodb,postgres]>=4.15.0",
+    "pytest-xdist>=3.8.0",
+    "pytest-cov>=7.1.0",
+    "pytest-timeout>=2.4.0",
+    "import-linter>=2.17",
+]
+mutation = [
+    "mutmut>=3.9.0 ; sys_platform == 'linux'",
 ]
 
 [tool.pytest.ini_options]
+addopts = "--strict-markers --strict-config -ra"
+timeout = 60
+markers = [
+    "unit: isolated behavior without external services",
+    "integration: adapters exercised against disposable containers",
+    "e2e: externally observable workflows over HTTP or a browser",
+    "regression: a previously identified failure mode",
+    "property: generated examples checking invariants",
+    "stress: explicitly requested bounded load scenarios",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
@@ -47,3 +64,51 @@ all = "error"
 include = ["src/contexts/asset/infrastructure/versions/model.py", "src/contexts/collaboration/infrastructure/models.py", "src/contexts/asset/infrastructure/persistence.py", "src/contexts/asset/infrastructure/outbox/model.py", "src/contexts/asset/infrastructure/search/model.py", "src/contexts/asset/infrastructure/metadata/model.py"]
 [tool.ty.overrides.rules]
 unsound-assignment = "ignore"
+
+[tool.importlinter]
+root_package = "src"
+
+[[tool.importlinter.contracts]]
+name = 'Domain remains independent of application and adapters'
+type = "forbidden"
+source_modules = [
+    "src.contexts.asset.domain",
+    "src.contexts.collaboration.domain",
+    "src.shared.domain",
+]
+forbidden_modules = [
+    "src.contexts.asset.application",
+    "src.contexts.collaboration.application",
+    "src.contexts.asset.infrastructure",
+    "src.contexts.asset.presentation",
+    "src.contexts.collaboration.infrastructure",
+    "src.contexts.collaboration.presentation",
+    "src.infrastructure",
+    "src.presentation",
+    "src.setup",
+]
+
+[[tool.importlinter.contracts]]
+name = 'Application depends on ports rather than adapters'
+type = "forbidden"
+source_modules = [
+    "src.contexts.asset.application",
+    "src.contexts.collaboration.application",
+]
+forbidden_modules = [
+    "src.contexts.asset.infrastructure",
+    "src.contexts.asset.presentation",
+    "src.contexts.collaboration.infrastructure",
+    "src.contexts.collaboration.presentation",
+    "src.infrastructure",
+    "src.presentation",
+    "src.setup",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

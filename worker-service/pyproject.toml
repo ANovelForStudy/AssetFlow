@@ -16,9 +16,31 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["mypy>=2.4.0", "ruff>=0.17.2", "ty>=0.0.91", "pytest>=9.1.1", "pytest-asyncio>=1.4.1", "boto3-stubs[s3]>=1.42.0"]
+dev = [
+    "mypy>=2.4.0",
+    "ruff>=0.17.2",
+    "ty>=0.0.91",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.1",
+    "boto3-stubs[s3]>=1.42.0",
+    "pytest-xdist>=3.8.0",
+    "pytest-cov>=7.1.0",
+    "pytest-timeout>=2.4.0",
+    "import-linter>=2.17",
+    "hypothesis>=6.170.22",
+]
 
 [tool.pytest.ini_options]
+addopts = "--strict-markers --strict-config -ra"
+timeout = 60
+markers = [
+    "unit: isolated behavior without external services",
+    "integration: adapters exercised against disposable containers",
+    "e2e: externally observable workflows over HTTP or a browser",
+    "regression: a previously identified failure mode",
+    "property: generated examples checking invariants",
+    "stress: explicitly requested bounded load scenarios",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
@@ -26,3 +48,26 @@ pythonpath = ["."]
 
 [tool.ty.rules]
 all = "error"
+
+[tool.importlinter]
+root_package = "src"
+
+[[tool.importlinter.contracts]]
+name = 'Application depends on ports rather than adapters'
+type = "forbidden"
+source_modules = [
+    "src.application",
+]
+forbidden_modules = [
+    "src.infrastructure",
+    "src.presentation",
+    "src.setup",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

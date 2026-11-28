@@ -24,10 +24,15 @@ dependencies = [
 [dependency-groups]
 dev = [
     "bandit>=1.9.4",
+    "hypothesis>=6.170.13",
+    "import-linter>=2.17",
     "mypy>=2.4.0",
     "pre-commit>=4.7.0",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.1",
+    "pytest-cov>=7.1.0",
+    "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.17.2",
     "rust-just>=1.59.0",
     "testcontainers[postgres]>=4.15.0",
@@ -46,6 +51,16 @@ test = [
 extraPaths = ["."]
 
 [tool.pytest.ini_options]
+addopts = "--strict-markers --strict-config -ra"
+timeout = 60
+markers = [
+    "unit: isolated behavior without external services",
+    "integration: adapters exercised against disposable containers",
+    "e2e: externally observable workflows over HTTP or a browser",
+    "regression: a previously identified failure mode",
+    "property: generated examples checking invariants",
+    "stress: explicitly requested bounded load scenarios",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = "tests"
@@ -59,3 +74,53 @@ all = "error"
 include = ["src/infrastructure/persistence/models/**"]
 [tool.ty.overrides.rules]
 unsound-assignment = "ignore"
+
+[tool.importlinter]
+root_package = "src"
+
+[[tool.importlinter.contracts]]
+name = 'Domain remains independent of application and adapters'
+type = "forbidden"
+source_modules = [
+    "src.contexts.access_control.domain",
+    "src.contexts.identity.domain",
+    "src.contexts.oauth.domain",
+    "src.contexts.user.domain",
+    "src.shared.domain",
+]
+forbidden_modules = [
+    "src.contexts.access_control.application",
+    "src.contexts.identity.application",
+    "src.contexts.oauth.application",
+    "src.contexts.user.application",
+    "src.contexts.user.infrastructure",
+    "src.contexts.user.presentation",
+    "src.infrastructure",
+    "src.presentation",
+    "src.setup",
+]
+
+[[tool.importlinter.contracts]]
+name = 'Application depends on ports rather than adapters'
+type = "forbidden"
+source_modules = [
+    "src.contexts.access_control.application",
+    "src.contexts.identity.application",
+    "src.contexts.oauth.application",
+    "src.contexts.user.application",
+]
+forbidden_modules = [
+    "src.contexts.user.infrastructure",
+    "src.contexts.user.presentation",
+    "src.infrastructure",
+    "src.presentation",
+    "src.setup",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

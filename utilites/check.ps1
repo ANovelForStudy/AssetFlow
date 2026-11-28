@@ -24,7 +24,25 @@ foreach ($currentService in $services) {
         if ($LASTEXITCODE -ne 0) { $failed = $true }
         uv run ruff format --check src tests
         if ($LASTEXITCODE -ne 0) { $failed = $true }
-        uv run pytest -q
+        uv run lint-imports
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        uv run pytest tests/unit -n 2 --cov=src --cov-report=term-missing:skip-covered -q
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+    } finally {
+        Pop-Location
+    }
+}
+
+if ($Service -eq 'all') {
+    Push-Location (Join-Path $projectRoot 'frontend')
+    try {
+        bun --bun node_modules/nuxt/bin/nuxt.mjs typecheck
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        bun --bun node_modules/nuxt/bin/nuxt.mjs prepare
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        bun --bun node_modules/vitest/vitest.mjs run
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
+        bun run format:check
         if ($LASTEXITCODE -ne 0) { $failed = $true }
     } finally {
         Pop-Location

@@ -18,3 +18,9 @@ node_modules/
 .local/
 .playwright-cli/
 output/playwright/
+.import_linter_cache/
+coverage.xml
+coverage.json
+mutants/
+playwright-report/
+test-results/
