@@ -13,7 +13,9 @@ def main() -> None:
     for directory in (package, ROOT / "tests"):
         for path in directory.rglob("*.py"):
             text = path.read_text(encoding="utf-8")
-            updated = re.sub(r"(?m)^(\s*)(from|import) src(?=\.)", rf"\1\2 {PACKAGE}", text)
+            updated = re.sub(
+                r"(?m)^(\s*)(from|import) src(?=\.)", rf"\1\2 {PACKAGE}", text
+            )
             if updated != text:
                 path.write_text(updated, encoding="utf-8")
 

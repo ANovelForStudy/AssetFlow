@@ -38,6 +38,13 @@ foreach ($currentService in $services) {
 }
 
 if ($Service -eq 'all') {
+    $utilities = Join-Path $projectRoot 'utilites'
+    $authProject = Join-Path $projectRoot 'auth-service'
+    uv run --directory $authProject ruff check $utilities
+    if ($LASTEXITCODE -ne 0) { $failed = $true }
+    uv run --directory $authProject ruff format --check $utilities
+    if ($LASTEXITCODE -ne 0) { $failed = $true }
+
     Push-Location (Join-Path $projectRoot 'frontend')
     try {
         bun --bun node_modules/nuxt/bin/nuxt.mjs typecheck

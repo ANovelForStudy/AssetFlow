@@ -10,8 +10,13 @@ import httpx
 
 from smoke import ORIGIN, authenticate
 
+MAX_CONCURRENCY = 64
+MAX_REQUESTS = 10_000
 
-async def sample(client: httpx.AsyncClient, gate: asyncio.Semaphore) -> tuple[float, bool]:
+
+async def sample(
+    client: httpx.AsyncClient, gate: asyncio.Semaphore
+) -> tuple[float, bool]:
     """Measure latency after a request acquires a concurrency slot."""
     async with gate:
         started = time.perf_counter()
@@ -51,8 +56,14 @@ def main() -> int:
     parser.add_argument("--requests", type=int, default=200)
     parser.add_argument("--concurrency", type=int, default=10)
     args = parser.parse_args()
-    if not 1 <= args.concurrency <= 64 or not args.concurrency <= args.requests <= 10_000:
-        parser.error("Use 1–64 concurrent requests and at most 10,000 requests total.")
+    if not (
+        1 <= args.concurrency <= MAX_CONCURRENCY
+        and args.concurrency <= args.requests <= MAX_REQUESTS
+    ):
+        parser.error(
+            f"Use 1-{MAX_CONCURRENCY} concurrent requests and "
+            f"at most {MAX_REQUESTS:,} requests total."
+        )
     with httpx.Client(base_url=ORIGIN, headers={"Origin": ORIGIN}, timeout=15) as client:
         token, _ = authenticate(client)
     return asyncio.run(exercise(token, args.requests, args.concurrency))
