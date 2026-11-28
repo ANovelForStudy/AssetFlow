@@ -1,0 +1,6 @@
+name: AssetFlow Test Report
+plugins:
+  awesome:
+    options:
+      reportLanguage: en
+      groupBy: [epic, feature]

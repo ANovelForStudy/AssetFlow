@@ -66,8 +66,7 @@ A surviving mutation can reveal a missing assertion or an equivalent change. Use
 
 ## Allure reports
 
-Pytest modules declare an English Allure epic and feature. The report's
-**Behaviors** view groups scenarios such as **OAuth and Token Lifecycle**,
+Pytest modules declare an English Allure epic and feature. The repository's Allure Report 3 configuration groups scenarios such as **OAuth and Token Lifecycle**,
 **Revision History**, and **Message Delivery and Retry**, while the pytest suite
 markers continue to distinguish unit, integration, and end-to-end tests.
 
@@ -85,6 +84,6 @@ allure generate $results -o "$results-report"
 allure open "$results-report"
 ```
 
-Install the [Allure CLI](https://allurereport.org/docs/install/) for the HTML
+Install the [Allure Report 3 CLI](https://allurereport.org/docs/v3/install/) for the HTML
 commands. Pytest writes results without the CLI. To run a single feature, use
 `uv run --directory asset-service pytest tests/unit --allure-features "Revision History"`.
