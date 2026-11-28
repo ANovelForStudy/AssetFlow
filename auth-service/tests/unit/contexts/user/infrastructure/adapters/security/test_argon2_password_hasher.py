@@ -1,6 +1,13 @@
+import allure
+
 from src.contexts.user.infrastructure.adapters.security.argon2_password_hasher import (
     Argon2PasswordHasher,
 )
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("Password Security"),
+]
 
 
 def test_argon2_password_hasher_hashes_and_verifies_password() -> None:

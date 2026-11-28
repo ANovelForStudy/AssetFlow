@@ -4,6 +4,7 @@ import os
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import allure
 import msgspec
 import pytest
 from pymongo.errors import ConnectionFailure
@@ -15,9 +16,13 @@ from src.contexts.asset.infrastructure.metadata.client import MongoMetadata
 from src.contexts.asset.infrastructure.metadata.relay import project_batch
 from src.contexts.asset.infrastructure.models import Base, MetadataRecord
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
-)
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Asset Metadata"),
+    pytest.mark.skipif(
+        os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
+    ),
+]
 
 
 async def test_failed_document_write_preserves_committed_intent_for_retry() -> None:

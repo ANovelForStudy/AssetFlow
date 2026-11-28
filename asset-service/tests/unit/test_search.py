@@ -3,10 +3,16 @@
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.search import SearchAssets
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Asset Search"),
+]
 
 
 @pytest.mark.asyncio

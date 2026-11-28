@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import allure
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -14,6 +15,11 @@ from src.contexts.identity.application.contracts import Principal
 from src.contexts.identity.application.errors import AuthenticationError
 from src.infrastructure.security.jwt import JWTSigner
 from src.setup.settings import Settings
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("OAuth and Token Lifecycle"),
+]
 
 
 @pytest.fixture()

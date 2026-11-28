@@ -3,10 +3,16 @@
 import hashlib
 from io import BytesIO
 
+import allure
 import pytest
 from PIL import Image
 
 from src.infrastructure.analysis import MetadataExtractor
+
+pytestmark = [
+    allure.epic("Asset Processing"),
+    allure.feature("Metadata Extraction"),
+]
 
 
 @pytest.mark.parametrize("source", [b"hello\nworld", "Привет\n".encode(), b"\xff"])

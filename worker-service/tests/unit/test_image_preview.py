@@ -2,10 +2,16 @@
 
 from io import BytesIO
 
+import allure
 import pytest
 from PIL import Image, UnidentifiedImageError
 
 from src.infrastructure.image_preview_generator import ImagePreviewGenerator
+
+pytestmark = [
+    allure.epic("Asset Processing"),
+    allure.feature("Preview Generation"),
+]
 
 
 @pytest.mark.parametrize("size", [(640, 320), (320, 640), (64, 64)])

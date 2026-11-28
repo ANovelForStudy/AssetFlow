@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.application.access import Actor
@@ -10,6 +11,11 @@ from src.contexts.asset.application.errors import AssetNotFoundError
 from src.contexts.asset.application.metadata import ReadMetadata
 from src.contexts.asset.domain.entities import Asset
 from src.contexts.collaboration.application.service import Collaboration
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Asset Metadata"),
+]
 
 
 @pytest.mark.parametrize("owns", [True, False])

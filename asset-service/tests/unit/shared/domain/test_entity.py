@@ -2,10 +2,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import allure
 import pytest
 
 from src.shared.domain.entity import Entity
 from src.shared.domain.error import DomainError, InconsistentTimeError
+
+pytestmark = [
+    allure.epic("Domain Foundations"),
+    allure.feature("Domain Entities and Events"),
+]
 
 
 @dataclass(eq=False, kw_only=True)

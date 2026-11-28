@@ -34,6 +34,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-timeout>=2.4.0",
     "import-linter>=2.17",
+    "allure-pytest>=2.16.2",
 ]
 mutation = [
     "mutmut>=3.9.0 ; sys_platform == 'linux'",

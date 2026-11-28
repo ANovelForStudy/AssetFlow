@@ -1,5 +1,6 @@
 """Trace boundaries preserve correlation without exporting authentication data."""
 
+import allure
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,6 +11,11 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from src.infrastructure.telemetry import carrier, start_telemetry
 from src.presentation.telemetry import TelemetryMiddleware
+
+pytestmark = [
+    allure.epic("Observability"),
+    allure.feature("Trace Propagation"),
+]
 
 
 def test_http_trace_excludes_credentials_and_query_strings(

@@ -1,9 +1,15 @@
 """Known-answer and rejection tests for PKCE."""
 
+import allure
 import pytest
 
 from src.contexts.oauth.domain.errors import InvalidGrantError
 from src.contexts.oauth.domain.pkce import challenge, verify
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("OAuth and Token Lifecycle"),
+]
 
 
 def test_pkce_matches_rfc7636_example() -> None:

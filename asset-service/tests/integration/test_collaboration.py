@@ -5,6 +5,7 @@ import os
 from collections.abc import Iterator
 from uuid import uuid4
 
+import allure
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -23,9 +24,13 @@ from src.contexts.collaboration.application.service import Collaboration
 from src.contexts.collaboration.domain.roles import Role
 from src.contexts.collaboration.infrastructure.repository import SQLCollaboration
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
-)
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Workspace Collaboration"),
+    pytest.mark.skipif(
+        os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
+    ),
+]
 
 
 @pytest.fixture(scope="module")

@@ -63,3 +63,28 @@ docker run --rm --cpus 2 --entrypoint sh assetflow-mutation:local -c 'uv run --n
 ```
 
 A surviving mutation can reveal a missing assertion or an equivalent change. Use the output to decide which behavior to test before expanding the mutation scope.
+
+## Allure reports
+
+Pytest modules declare an English Allure epic and feature. The report's
+**Behaviors** view groups scenarios such as **OAuth and Token Lifecycle**,
+**Revision History**, and **Message Delivery and Retry**, while the pytest suite
+markers continue to distinguish unit, integration, and end-to-end tests.
+
+From the repository root, collect the three unit suites into one fresh directory.
+Use a new results directory for each run. The same flag can collect integration
+or gateway tests when their runtime opt-ins are set.
+
+```powershell
+$results = Join-Path $PWD ".local/allure/$([guid]::NewGuid().ToString('N'))"
+foreach ($service in 'auth-service', 'asset-service', 'worker-service') {
+    uv run --directory $service pytest tests/unit -n 2 --alluredir $results --allure-no-capture
+    if ($LASTEXITCODE -ne 0) { break }
+}
+allure generate $results -o "$results-report"
+allure open "$results-report"
+```
+
+Install the [Allure CLI](https://allurereport.org/docs/install/) for the HTML
+commands. Pytest writes results without the CLI. To run a single feature, use
+`uv run --directory asset-service pytest tests/unit --allure-features "Revision History"`.

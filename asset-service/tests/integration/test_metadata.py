@@ -3,6 +3,7 @@
 import os
 from uuid import uuid4
 
+import allure
 import msgspec
 import pytest
 from pymongo import AsyncMongoClient
@@ -11,9 +12,13 @@ from testcontainers.community.mongodb import MongoDbContainer
 from src.contexts.asset.application.analysis import Analysis
 from src.contexts.asset.infrastructure.metadata.client import MongoMetadata
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
-)
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Asset Metadata"),
+    pytest.mark.skipif(
+        os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
+    ),
+]
 
 
 async def test_metadata_projection_is_idempotent_and_removable() -> None:

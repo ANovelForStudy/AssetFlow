@@ -1,6 +1,7 @@
 from collections import deque
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.access_control.domain.entities import Role
@@ -8,6 +9,11 @@ from src.contexts.access_control.domain.errors import SystemRoleMutationError
 from src.contexts.access_control.domain.services import AuthorizationService
 from src.contexts.access_control.domain.value_objects import Permission, RoleId, RoleName
 from src.shared.domain.event_collection import EventsCollection
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("Role-Based Access Control"),
+]
 
 
 def test_permissions_are_resolved_from_all_assigned_roles() -> None:

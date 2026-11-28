@@ -1,9 +1,15 @@
 from typing import cast
 
+import allure
 import pytest
 
 from src.contexts.user.domain.errors import InvalidPasswordHashError
 from src.contexts.user.domain.value_objects.password_hash import PasswordHash
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("Password Security"),
+]
 
 
 @pytest.mark.parametrize(

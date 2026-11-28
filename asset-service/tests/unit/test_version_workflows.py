@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.application.access import Actor
@@ -24,6 +25,11 @@ if TYPE_CHECKING:
         ProcessingTaskPublisher,
     )
     from src.contexts.asset.application.storage import BinaryStorage
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Revision History"),
+]
 
 
 def workflow() -> tuple[Versions, Asset, Actor, Mock, Mock, Mock, Mock]:

@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, create_autospec
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.identity.application.contracts import IdentityRepository, Principal
@@ -13,6 +14,11 @@ from src.contexts.identity.domain.value_objects import AccountStatus, UserId, Us
 from src.contexts.user.domain.ports.password_hasher import PasswordHasher
 from src.contexts.user.domain.value_objects.email_address import EmailAddress
 from src.contexts.user.domain.value_objects.password_hash import PasswordHash
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("Account Sign-In"),
+]
 
 HASH = PasswordHash("$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHQ$ZGlnZXN0ZGlnZXN0")
 

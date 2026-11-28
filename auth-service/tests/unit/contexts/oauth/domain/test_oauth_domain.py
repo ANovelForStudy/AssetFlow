@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.oauth.domain.entities import AuthorizationGrant
@@ -12,6 +13,11 @@ from src.contexts.oauth.domain.value_objects import (
     Scope,
     TokenLifetime,
 )
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("OAuth and Token Lifecycle"),
+]
 
 
 def test_authorization_grant_is_bound_to_client_redirect_uri_and_single_use() -> None:

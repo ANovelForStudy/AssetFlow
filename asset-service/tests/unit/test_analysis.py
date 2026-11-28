@@ -1,8 +1,14 @@
 """Reject corrupt or incompatible worker analysis before persistence."""
 
+import allure
 import pytest
 
 from src.contexts.asset.application.analysis import Analysis, ImageAnalysis, TextAnalysis
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Asset Metadata"),
+]
 
 
 @pytest.mark.parametrize("digest", ["", "not-a-hash", "a" * 63, "G" * 64])

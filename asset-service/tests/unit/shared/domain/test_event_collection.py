@@ -1,7 +1,14 @@
 from dataclasses import dataclass
 
+import allure
+
 from src.shared.domain.event import Event
 from src.shared.domain.event_collection import EventsCollection
+
+pytestmark = [
+    allure.epic("Domain Foundations"),
+    allure.feature("Domain Entities and Events"),
+]
 
 
 @dataclass(frozen=True, kw_only=True)

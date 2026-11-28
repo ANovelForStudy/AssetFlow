@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, Mock
 
+import allure
 import pytest
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
@@ -17,6 +18,11 @@ if TYPE_CHECKING:
 
     from src.application.process_asset_interactor import ProcessAssetInteractor
     from src.infrastructure.asset_service_client import AssetServiceClient
+
+pytestmark = [
+    allure.epic("Asset Processing"),
+    allure.feature("Message Delivery and Retry"),
+]
 
 
 @pytest.mark.asyncio

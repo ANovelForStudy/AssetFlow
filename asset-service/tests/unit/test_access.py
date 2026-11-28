@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.application.access import Actor
@@ -13,6 +14,11 @@ from src.contexts.asset.domain.value_objects import (
     OriginalFilename,
     OwnerId,
 )
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Asset Authorization"),
+]
 
 
 @pytest.mark.parametrize(

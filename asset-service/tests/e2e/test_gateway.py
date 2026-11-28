@@ -8,11 +8,14 @@ from collections.abc import Iterator
 from pathlib import Path
 from uuid import uuid4
 
+import allure
 import pytest
 from testcontainers.compose import DockerCompose
 
 ROOT = Path(__file__).resolve().parents[3]
 pytestmark = [
+    allure.epic("Cross-Service Workflows"),
+    allure.feature("Gateway and Browser"),
     pytest.mark.usefixtures("stack"),
     pytest.mark.skipif(
         os.getenv("RUN_E2E_TESTS") != "1",

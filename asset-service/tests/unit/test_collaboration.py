@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.application.access import Actor
@@ -12,6 +13,11 @@ from src.contexts.collaboration.application.catalog import CollectionCatalog
 from src.contexts.collaboration.application.contracts import Collection, Invitation
 from src.contexts.collaboration.application.service import Collaboration, valid_name
 from src.contexts.collaboration.domain.roles import Role, require_assignment
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Workspace Collaboration"),
+]
 
 
 @pytest.mark.parametrize("role", list(Role))

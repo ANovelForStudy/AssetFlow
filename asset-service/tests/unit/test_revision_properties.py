@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import allure
 import pytest
 from hypothesis import (
     given,
@@ -20,7 +21,12 @@ from src.contexts.asset.domain.value_objects import (
     OwnerId,
 )
 
-pytestmark = [pytest.mark.property, pytest.mark.regression]
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Revision History"),
+    pytest.mark.property,
+    pytest.mark.regression,
+]
 
 
 def registered() -> Asset:

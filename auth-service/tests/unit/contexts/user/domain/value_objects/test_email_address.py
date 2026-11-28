@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from src.contexts.user.domain.errors import (
@@ -5,6 +6,11 @@ from src.contexts.user.domain.errors import (
     NonNormalizedEmailAddressError,
 )
 from src.contexts.user.domain.value_objects.email_address import EmailAddress
+
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("Email Identity"),
+]
 
 
 @pytest.mark.parametrize(

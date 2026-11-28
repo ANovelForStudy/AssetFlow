@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import allure
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
@@ -20,10 +21,14 @@ from src.infrastructure.persistence.models.role import MembershipRecord, RoleRec
 from src.infrastructure.persistence.models.user import UserRecord
 from src.setup.bootstrap import bootstrap
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("RUN_CONTAINER_TESTS") != "1",
-    reason="Set RUN_CONTAINER_TESTS=1 to start PostgreSQL via testcontainers",
-)
+pytestmark = [
+    allure.epic("Identity and Access"),
+    allure.feature("OAuth and Token Lifecycle"),
+    pytest.mark.skipif(
+        os.getenv("RUN_CONTAINER_TESTS") != "1",
+        reason="Set RUN_CONTAINER_TESTS=1 to start PostgreSQL via testcontainers",
+    ),
+]
 
 
 @pytest.fixture(scope="module")

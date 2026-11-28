@@ -3,12 +3,18 @@
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.deletion import DeleteAsset
 from src.contexts.asset.domain.entities import Asset
 from src.contexts.collaboration.application.service import Collaboration
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Trash and Retention"),
+]
 
 
 @pytest.mark.asyncio

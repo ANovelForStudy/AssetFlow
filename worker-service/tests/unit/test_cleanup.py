@@ -2,11 +2,17 @@
 
 from unittest.mock import Mock, call
 
+import allure
 import pytest
 
 from src.application.dto import ProcessAssetMessage
 from src.application.errors import AssetRemovedError, OriginalMissingError
 from src.application.process_asset_interactor import ProcessAssetInteractor
+
+pytestmark = [
+    allure.epic("Asset Processing"),
+    allure.feature("Object Cleanup"),
+]
 
 
 def test_delete_removes_original_and_preview_without_processing() -> None:

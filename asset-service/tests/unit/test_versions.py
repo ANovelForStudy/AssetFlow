@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.contexts.asset.domain.entities import Asset
@@ -15,6 +16,11 @@ from src.contexts.asset.domain.value_objects import (
     OriginalFilename,
     OwnerId,
 )
+
+pytestmark = [
+    allure.epic("Asset Library"),
+    allure.feature("Revision History"),
+]
 
 
 def registered() -> Asset:
