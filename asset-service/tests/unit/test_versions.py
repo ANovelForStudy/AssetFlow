@@ -125,3 +125,52 @@ def test_deleted_assets_reject_new_versions() -> None:
 
     with pytest.raises(ValueError, match="Restore"):
         asset.append_version(replace(asset.versions[0], id=uuid4(), number=2))
+
+
+@pytest.mark.parametrize(("preview", "error"), [(None, None), ("preview", "failure")])
+def test_ambiguous_processing_result_keeps_revision_pending(
+    preview: str | None, error: str | None
+) -> None:
+    asset = registered()
+    pending = replace(
+        asset.versions[0],
+        id=uuid4(),
+        number=2,
+        status=AssetStatus.PROCESSING,
+        preview_object_key=None,
+    )
+    asset.append_version(pending)
+
+    with pytest.raises(ValueError, match="Exactly one processing outcome"):
+        asset.complete_version(pending.id, preview, error)
+
+    assert asset.versions[-1] == pending
+    assert asset.current_version_id == asset.id
+
+
+@pytest.mark.parametrize(
+    ("preview", "error", "status"),
+    [
+        ("previews/revision.webp", None, AssetStatus.READY),
+        (None, "Unreadable original", AssetStatus.FAILED),
+    ],
+)
+def test_revision_history_records_the_exact_processing_outcome(
+    preview: str | None, error: str | None, status: AssetStatus
+) -> None:
+    asset = registered()
+    pending = replace(
+        asset.versions[0],
+        id=uuid4(),
+        number=2,
+        status=AssetStatus.PROCESSING,
+        preview_object_key=None,
+    )
+    asset.append_version(pending)
+
+    asset.complete_version(pending.id, preview, error)
+
+    completed = asset.versions[-1]
+    assert completed.status is status
+    assert completed.preview_object_key == preview
+    assert completed.processing_error == error
