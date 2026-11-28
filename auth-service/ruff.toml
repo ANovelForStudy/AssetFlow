@@ -60,9 +60,8 @@ ignore = [
 # OAuth's literal token_type is a public protocol constant, not a password.
 "src/presentation/http/oauth/token/schemas.py" = ["S105"]
 # Tests: asserts are the point (S101); fake credentials and magic literals are
-# expected fixture data (S105/S106/S107/PLR2004); object-mother factories take
-# many keyword args (PLR0913); private access is fine in tests (SLF001).
-"tests/**/*.py" = ["S101", "S105", "S106", "S107", "PLR2004", "PLR0913", "SLF001"]
+# expected fixture data (S105/S106/S107/PLR2004).
+"tests/**/*.py" = ["S101", "S105", "S106", "S107", "PLR2004"]
 [lint.flake8-type-checking]
 # Dataclass annotations are also resolved at runtime.
 runtime-evaluated-decorators = ["dataclasses.dataclass"]
