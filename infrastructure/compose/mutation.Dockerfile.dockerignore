@@ -1,0 +1,16 @@
+**
+!asset-service/
+!asset-service/pyproject.toml
+!asset-service/uv.lock
+!asset-service/src/
+!asset-service/src/**
+!asset-service/tests/
+!asset-service/tests/conftest.py
+!asset-service/tests/unit/
+!asset-service/tests/unit/**
+**/__pycache__
+!utilites/
+!utilites/prepare-mutation.py
+!infrastructure/
+!infrastructure/compose/
+!infrastructure/compose/mutation.toml

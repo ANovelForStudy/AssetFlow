@@ -1,0 +1,8 @@
+
+[tool.mutmut]
+source_paths = ["assetflow_mutation_target"]
+only_mutate = ["assetflow_mutation_target/contexts/asset/domain/version.py"]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_versions.py",
+    "tests/unit/test_revision_properties.py",
+]

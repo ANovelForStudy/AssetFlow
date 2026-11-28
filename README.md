@@ -261,7 +261,7 @@ uv run --project auth-service python utilites/smoke.py
 uv run --project auth-service python utilites/observability.py
 ```
 
-The check script runs ty, strict mypy, Ruff lint, Ruff formatting and pytest for each Python service. Integration tests use testcontainers with temporary PostgreSQL or MongoDB and are skipped unless `RUN_CONTAINER_TESTS=1`. The smoke utility exercises the running gateway, PKCE/code replay, RBAC, upload, processing, MongoDB metadata, original/preview download, ownership isolation, filename search, deletion and refresh replay. It creates test accounts in the local deployment and moves its test asset to trash; accounts remain and test binaries expire after the retention period. Never point it at production.
+See [the testing guide](docs/testing.md) for the pre-push hook, coverage and markers, Testcontainers, Playwright, mutation testing, and a bounded local stress check.
 
 Frontend commands, from `frontend/`:
 
