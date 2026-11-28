@@ -20,7 +20,6 @@ ignore = [
     "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107",
     "DOC201", "DOC202", "DOC402", "DOC501", "DOC502",
     "EM101", "EM102", # Domain errors intentionally carry explicit messages.
-    "PLC2801", # Frozen value objects normalise their values during construction.
     "PLR6301", # Framework controller and provider methods require ``self``.
     "TRY003", # Domain error messages are clearer at the violated invariant.
 ]
@@ -30,6 +29,8 @@ ignore = [
 "alembic/**/*.py" = ["INP001"]
 "tests/**/*.py" = ["INP001", "S101", "PLR2004"]
 "src/setup/ioc/providers.py" = ["ASYNC119"]
+# These frozen dataclasses normalize values during construction.
+"src/contexts/asset/domain/value_objects.py" = ["PLC2801"]
 
 [lint.isort]
 case-sensitive = true
