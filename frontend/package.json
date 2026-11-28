@@ -10,15 +10,16 @@
     "test:watch": "vitest",
     "typecheck": "nuxt typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@lucide/vue": "^1.71.0",
     "@nuxtjs/color-mode": "^4.0.0",
     "@nuxtjs/i18n": "^10.6.0",
     "@tanstack/vue-query": "^5.90.20",
     "@vee-validate/zod": "^4.15.1",
     "@vueuse/nuxt": "^13.9.0",
-    "@lucide/vue": "^1.71.0",
     "nuxt": "^4.5.2",
     "reka-ui": "^2.7.0",
     "vee-validate": "^4.15.1",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@nuxt/test-utils": "^3.21.0",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.1.0",
     "@vue/test-utils": "^2.4.6",
     "happy-dom": "^18.0.1",

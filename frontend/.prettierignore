@@ -2,3 +2,5 @@ node_modules
 .nuxt
 .output
 bun.lock
+playwright-report
+test-results

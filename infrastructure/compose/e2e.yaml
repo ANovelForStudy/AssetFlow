@@ -1,0 +1,37 @@
+services:
+  jaeger:
+    profiles: [observability]
+  prometheus:
+    profiles: [observability]
+  grafana:
+    profiles: [observability]
+  otel-collector:
+    profiles: [observability]
+  kibana:
+    profiles: [observability]
+  kibana-init:
+    profiles: [observability]
+  rabbitmq:
+    ports: !reset []
+  object-storage:
+    ports: !reset []
+  auth-service:
+    image: assetflow-e2e-auth-service:local
+    deploy:
+      replicas: 1
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  asset-service:
+    image: assetflow-e2e-asset-service:local
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  worker-service:
+    image: assetflow-e2e-worker-service:local
+    deploy:
+      replicas: 1
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  auth-migrate:
+    image: assetflow-e2e-auth-service:local
+  gateway:
+    image: assetflow-e2e-gateway:local

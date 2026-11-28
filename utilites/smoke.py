@@ -128,6 +128,9 @@ def main() -> None:
         assert client.get(f"/api/assets/{asset_id}/metadata").status_code == 404
         assert client.get(f"/api/assets/{asset_id}/content").status_code == 404
         assert not client.get("/api/assets", params={"query": "smoke"}).json()
+        client.post(f"/api/assets/{asset_id}/restore").raise_for_status()
+        assert client.get(f"/api/assets/{asset_id}/content").content == original
+        assert client.delete(f"/api/assets/{asset_id}").status_code == 204
         response = client.post(
             "/api/auth/oauth/token",
             data={"grant_type": "refresh_token", "client_id": "assetflow-web"},
