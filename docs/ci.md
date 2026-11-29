@@ -42,3 +42,17 @@ sends it over SSH and verifies registration. Keep the token out of Git, CI
 variables and shared logs. Run a pipeline on the protected `develop` branch
 after allocating enough memory for the build. Limit the VM's Runner to a
 single job at a time.
+
+BuildKit's rootless process needs additional permissions on the VM's Docker
+executor. It is pinned by digest. On a dedicated protected Runner, configure
+this exception under `[runners.docker]`:
+
+```toml
+privileged = true
+allowed_privileged_images = ["docker.io/moby/buildkit@DIGEST"]
+services_privileged = false
+```
+
+Replace `DIGEST` with the full `sha256:...` value from `publish:images.image`
+in `.gitlab-ci.yml`. The allowlist keeps the test containers unprivileged.
+The VM has no host mounts and runs only trusted project jobs.

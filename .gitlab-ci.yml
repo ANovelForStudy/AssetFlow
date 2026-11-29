@@ -80,7 +80,7 @@ verify:frontend:
 publish:images:
   stage: publish
   image:
-    name: moby/buildkit:rootless
+    name: docker.io/moby/buildkit@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
     entrypoint: [""]
   parallel:
     matrix:
@@ -105,7 +105,15 @@ publish:images:
         context=frontend
         set -- --opt target=gateway
       fi
-      buildctl-daemonless.sh build         --frontend dockerfile.v0         --local "context=$context"         --local "dockerfile=$context"         --opt platform=linux/amd64         --opt "label:org.opencontainers.image.revision=$CI_COMMIT_SHA"         --output "type=image,name=$CI_REGISTRY_IMAGE/$COMPONENT:$CI_COMMIT_SHA,push=true"         --metadata-file "reports/images/$COMPONENT/build.json"         "$@"
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local "context=$context" \
+        --local "dockerfile=$context" \
+        --opt platform=linux/amd64 \
+        --opt "label:org.opencontainers.image.revision=$CI_COMMIT_SHA" \
+        --output "type=image,name=$CI_REGISTRY_IMAGE/$COMPONENT:$CI_COMMIT_SHA,push=true" \
+        --metadata-file "reports/images/$COMPONENT/build.json" \
+        "$@"
   artifacts:
     name: image-$COMPONENT-$CI_COMMIT_SHORT_SHA
     expire_in: 14 days
