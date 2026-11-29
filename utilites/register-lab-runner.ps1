@@ -29,12 +29,13 @@ case "$token" in
     glrt-*) ;;
     *) printf '%s\n' 'Expected a GitLab runner authentication token.' >&2; exit 1 ;;
 esac
-sudo -n gitlab-runner register --non-interactive \
+export CI_SERVER_TOKEN="$token"
+unset token
+sudo -n --preserve-env=CI_SERVER_TOKEN gitlab-runner register --non-interactive \
     --url https://gitlab.com \
-    --token "$token" \
     --executor docker \
     --docker-image python:3.13-slim
-unset token
+unset CI_SERVER_TOKEN
 sudo -n systemctl enable --now gitlab-runner
 sudo -n gitlab-runner verify
 '@
