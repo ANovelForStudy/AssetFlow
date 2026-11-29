@@ -22,3 +22,23 @@ Check the project pipeline page to confirm a GitLab-hosted runner is available.
 
 The Testcontainers, browser and load checks are available locally through
 the [testing guide](testing.md). This pipeline does not deploy to a cluster.
+
+## First registration on the local runner
+
+The GitLab project runner uses the tag `assetflow-lab` and accepts untagged
+jobs. Keep it protected and locked to AssetFlow, and disable GitLab-hosted
+instance runners in the project if the local runner is the only executor.
+
+The prepared Ubuntu guest uses a loopback-only SSH forward on port 2224.
+After installing Docker and GitLab Runner in the guest, run from the Windows
+repository root:
+
+```powershell
+pwsh -NoProfile -File utilites/register-lab-runner.ps1
+```
+
+Paste the runner authentication token into the masked local prompt. The helper
+sends it over SSH and verifies registration. Keep the token out of Git, CI
+variables and shared logs. Run a pipeline on the protected `develop` branch
+after allocating enough memory for the build. Limit the VM's Runner to a
+single job at a time.
