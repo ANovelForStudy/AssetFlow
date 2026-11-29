@@ -1,5 +1,8 @@
 # AssetFlow
 
+[![GitLab pipeline](https://gitlab.com/asset-flow/assetflow/badges/develop/pipeline.svg)](https://gitlab.com/asset-flow/assetflow/-/pipelines?ref=develop)
+[GitLab project](https://gitlab.com/asset-flow/assetflow)
+
 AssetFlow is a personal and team media catalogue with asynchronous previews and permission-based access. Upload an image or document, track processing, and retrieve the original or its preview from one browser workspace.
 
 This is a **personal engineering project**, built to explore service boundaries, identity, asynchronous delivery and operating a small distributed system. It is intentionally small in product scope and explicit about its limitations. The goal is reviewable engineering decisions and executable failure scenarios, not a claim of production readiness.
@@ -18,6 +21,7 @@ For a code review, useful starting points are the refresh-token replay tests, pe
 - [Frontend](frontend/README.md): browser authentication, permission-aware views and checks.
 - [Team collaboration](docs/collaboration.md): workspace roles, invitations, collection ownership and a hands-on walkthrough.
 - [Document storage design](docs/document-store.md): MongoDB ownership and consistency.
+- [GitLab CI](docs/ci.md): checks, test reports and container image publication.
 - [Observability](docs/observability.md): instrumentation, safe attributes and the next monitoring steps.
 
 ## Run locally
