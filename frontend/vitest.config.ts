@@ -6,5 +6,11 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     include: ["tests/**/*.spec.ts"],
+    coverage: {
+      provider: "istanbul",
+      include: ["lib/**/*.ts", "utils/**/*.ts", "composables/**/*.ts"],
+      reporter: ["text", "cobertura", "html"],
+      reportsDirectory: "../reports/frontend",
+    },
   },
 });

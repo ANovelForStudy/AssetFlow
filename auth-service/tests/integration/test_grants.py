@@ -33,6 +33,10 @@ pytestmark = [
 
 @pytest.fixture(scope="module")
 def postgres() -> Iterator[str]:
+    url = os.getenv("ASSETFLOW_CI_POSTGRES_URL")
+    if url is not None:
+        yield url
+        return
     with PostgresContainer("postgres:17-alpine", driver="asyncpg") as database:
         yield database.get_connection_url()
 

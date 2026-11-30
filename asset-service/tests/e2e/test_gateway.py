@@ -30,10 +30,14 @@ def stack() -> Iterator[None]:
     with pytest.MonkeyPatch.context() as env:
         env.setenv("COMPOSE_PROJECT_NAME", f"assetflow-e2e-{uuid4().hex[:12]}")
         env.setenv("COMPOSE_PROFILES", "")
+        compose_files = ["compose.yaml", "e2e.yaml"]
+        use_published = bool(os.getenv("ASSETFLOW_E2E_IMAGE_PREFIX"))
+        if use_published:
+            compose_files.append("e2e-published.yaml")
         with DockerCompose(
             ROOT / "infrastructure" / "compose",
-            compose_file_name=["compose.yaml", "e2e.yaml"],
-            build=True,
+            compose_file_name=compose_files,
+            build=not use_published,
         ):
             yield
 

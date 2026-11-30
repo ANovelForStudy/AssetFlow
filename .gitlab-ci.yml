@@ -9,18 +9,13 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH'
 
-stages: [verify, publish]
+stages: [static, unit, integration, coverage, publish, e2e, deploy]
 
 default:
   interruptible: true
-  timeout: 20m
 
-verify:python:
-  stage: verify
+.python:
   image: python:3.13-slim
-  parallel:
-    matrix:
-      - SERVICE: [auth-service, asset-service, worker-service]
   variables:
     UV_LINK_MODE: copy
     UV_CACHE_DIR: $CI_PROJECT_DIR/.cache/uv
@@ -29,13 +24,33 @@ verify:python:
       prefix: uv-$SERVICE
       files: [$SERVICE/uv.lock]
     paths: [.cache/uv/]
-  script:
+  before_script:
     - python -m pip install --disable-pip-version-check --no-cache-dir uv==0.13.5
     - cd "$SERVICE"
     - uv sync --locked
-    - uv run --no-sync ty check src tests
-    - uv run --no-sync mypy src tests
+
+.all-python:
+  parallel:
+    matrix:
+      - SERVICE: [auth-service, asset-service, worker-service]
+
+static:python:
+  extends: .python
+  stage: static
+  parallel:
+    matrix:
+      - SERVICE: [auth-service, asset-service, worker-service]
+        CHECK: [ruff, ty, pyrefly, architecture]
+  script:
     - |
+      case "$CHECK" in
+        ty) uv run --no-sync ty check src tests; exit $? ;;
+        pyrefly) uv run --no-sync pyrefly check src tests; exit $? ;;
+        architecture)
+          uv run --no-sync mypy src tests
+          uv run --no-sync lint-imports
+          exit $? ;;
+      esac
       set -- src tests pyproject.toml
       if [ -d alembic ]; then
         set -- "$@" alembic
@@ -46,36 +61,118 @@ verify:python:
         uv run --no-sync ruff check ../utilites
         uv run --no-sync ruff format --check ../utilites
       fi
-    - uv run --no-sync lint-imports
-    - >-
-      uv run --no-sync pytest tests/unit -n 2 -q
-      --junitxml="$CI_PROJECT_DIR/reports/$SERVICE/junit.xml"
-      --alluredir="$CI_PROJECT_DIR/reports/$SERVICE/allure-results"
-      --allure-no-capture
-      --cov=src --cov-report=term-missing:skip-covered
-      --cov-report="xml:$CI_PROJECT_DIR/reports/$SERVICE/coverage.xml"
+
+static:bandit:
+  extends: [.python, .all-python]
+  stage: static
+  script:
+    - mkdir -p "$CI_PROJECT_DIR/reports/security"
+    - uv run --no-sync bandit -q -r src -ll -f json -o "$CI_PROJECT_DIR/reports/security/$SERVICE.json"
   artifacts:
-    name: reports-$SERVICE-$CI_COMMIT_SHORT_SHA
     when: always
     expire_in: 14 days
-    paths:
-      - reports/$SERVICE/
-    reports:
-      junit: reports/$SERVICE/junit.xml
-      coverage_report:
-        coverage_format: cobertura
-        path: reports/$SERVICE/coverage.xml
+    paths: [reports/security/]
 
-verify:frontend:
-  stage: verify
+.test-python:
+  extends: .python
+  script:
+    - export REPORT_DIR="$CI_PROJECT_DIR/reports/$SUITE/$SERVICE"
+    - mkdir -p "$REPORT_DIR"
+    - export COVERAGE_FILE="$REPORT_DIR/coverage-data"
+    - >-
+      uv run --no-sync pytest "tests/$SUITE" $PYTEST_OPTIONS -q
+      --junitxml="$REPORT_DIR/junit.xml"
+      --alluredir="$REPORT_DIR/allure-results" --allure-no-capture
+      --cov --cov-report=
+  artifacts:
+    name: $SUITE-$SERVICE-$CI_COMMIT_SHORT_SHA
+    when: always
+    expire_in: 14 days
+    paths: [reports/$SUITE/$SERVICE/]
+    reports:
+      junit: reports/$SUITE/$SERVICE/junit.xml
+
+test:unit:python:
+  extends: [.test-python, .all-python]
+  stage: unit
+  dependencies: []
+  variables:
+    SUITE: unit
+    PYTEST_OPTIONS: -n 2
+
+test:unit:frontend:
+  stage: unit
   image: oven/bun:1.4.4
+  dependencies: []
+  cache:
+    key:
+      prefix: bun
+      files: [frontend/bun.lock]
+    paths: [.cache/bun/]
+  variables:
+    BUN_INSTALL_CACHE_DIR: $CI_PROJECT_DIR/.cache/bun
   script:
     - cd frontend
     - bun install --frozen-lockfile
     - bun --bun node_modules/nuxt/bin/nuxt.mjs typecheck
     - bun --bun node_modules/nuxt/bin/nuxt.mjs prepare
-    - bun --bun node_modules/vitest/vitest.mjs run
+    - mkdir -p ../reports/frontend
+    - >-
+      bun --bun node_modules/vitest/vitest.mjs run
+      --coverage --reporter=default --reporter=junit
+      --outputFile.junit=../reports/frontend/junit.xml
     - bun run format:check
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [reports/frontend/]
+    reports:
+      junit: reports/frontend/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: reports/frontend/cobertura-coverage.xml
+
+test:integration:
+  extends: .test-python
+  stage: integration
+  parallel:
+    matrix:
+      - SERVICE: [auth-service, asset-service]
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+    - name: mongo:8.0
+      alias: mongo
+  dependencies: []
+  variables:
+    SUITE: integration
+    PYTEST_OPTIONS: ""
+    RUN_CONTAINER_TESTS: "1"
+    POSTGRES_USER: assetflow_ci
+    POSTGRES_PASSWORD: assetflow_ci_ephemeral
+    POSTGRES_DB: assetflow_ci
+    ASSETFLOW_CI_POSTGRES_URL: postgresql+asyncpg://assetflow_ci:assetflow_ci_ephemeral@postgres:5432/assetflow_ci
+    ASSETFLOW_CI_MONGO_URL: mongodb://mongo:27017/
+
+report:python-coverage:
+  stage: coverage
+  image: python:3.13-slim
+  needs:
+    - job: test:unit:python
+      artifacts: true
+    - job: test:integration
+      artifacts: true
+  script:
+    - python -m pip install --disable-pip-version-check --no-cache-dir coverage==7.17.5 defusedxml==0.7.1
+    - python utilites/ci-coverage.py
+  coverage: '/Python line coverage: [0-9.]+%/'
+  artifacts:
+    expire_in: 14 days
+    paths: [reports/coverage/]
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: reports/coverage/*/coverage.xml
 
 publish:images:
   stage: publish
@@ -119,3 +216,45 @@ publish:images:
     expire_in: 14 days
     paths:
       - reports/images/$COMPONENT/build.json
+
+test:e2e:gateway:
+  stage: e2e
+  tags: [assetflow-deploy]
+  dependencies: []
+  timeout: 30m
+  rules:
+    - if: '$ASSETFLOW_WINDOWS_RUNNER == "1" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_REGISTRY_IMAGE'
+  variables:
+    RUN_E2E_TESTS: "1"
+    ASSETFLOW_E2E_IMAGE_PREFIX: $CI_REGISTRY_IMAGE
+    ASSETFLOW_E2E_IMAGE_REF: $CI_COMMIT_SHA
+  script:
+    - uv sync --locked --directory asset-service --only-group gateway-e2e
+    - uv run --no-sync --directory asset-service python ../utilites/bootstrap.py
+    - >-
+      uv run --no-sync --directory asset-service pytest tests/e2e -q
+      -k process_and_recover --junitxml=../reports/e2e/junit.xml
+      --alluredir=../reports/e2e/allure-results --allure-no-capture
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [reports/e2e/]
+    reports:
+      junit: reports/e2e/junit.xml
+
+deploy:minikube:
+  stage: deploy
+  tags: [assetflow-deploy]
+  needs:
+    - job: test:e2e:gateway
+      artifacts: false
+  interruptible: false
+  resource_group: assetflow-minikube
+  environment:
+    name: local/minikube
+  rules:
+    - if: '$ASSETFLOW_WINDOWS_RUNNER == "1" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_REGISTRY_IMAGE'
+      when: manual
+      allow_failure: true
+  script:
+    - ./utilites/deploy-minikube.ps1 -Revision $env:CI_COMMIT_SHA

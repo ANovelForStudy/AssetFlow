@@ -1,6 +1,7 @@
 # AssetFlow
 
 [![GitLab pipeline](https://gitlab.com/asset-flow/assetflow/badges/develop/pipeline.svg)](https://gitlab.com/asset-flow/assetflow/-/pipelines?ref=develop)
+[![Python line coverage](https://gitlab.com/asset-flow/assetflow/badges/develop/coverage.svg)](https://gitlab.com/asset-flow/assetflow/-/pipelines?ref=develop)
 [GitLab project](https://gitlab.com/asset-flow/assetflow)
 
 AssetFlow is a personal and team media catalogue with asynchronous previews and permission-based access. Upload an image or document, track processing, and retrieve the original or its preview from one browser workspace.

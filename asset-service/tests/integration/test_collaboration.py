@@ -2,14 +2,12 @@
 
 import asyncio
 import os
-from collections.abc import Iterator
 from uuid import uuid4
 
 import allure
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from testcontainers.community.postgres import PostgresContainer
 
 from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.interactors import (
@@ -31,12 +29,6 @@ pytestmark = [
         os.getenv("RUN_CONTAINER_TESTS") != "1", reason="Enable Docker integration tests"
     ),
 ]
-
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer("postgres:17-alpine", driver="asyncpg") as container:
-        yield container.get_connection_url()
 
 
 async def test_collection_assets_survive_uploader_removal_without_private_access(

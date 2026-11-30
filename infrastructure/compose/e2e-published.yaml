@@ -1,0 +1,16 @@
+services:
+    auth-migrate:
+        build: !reset null
+        image: ${ASSETFLOW_E2E_IMAGE_PREFIX:?Set the CI registry image prefix}/auth-service:${ASSETFLOW_E2E_IMAGE_REF:?Set the published revision}
+    auth-service:
+        build: !reset null
+        image: ${ASSETFLOW_E2E_IMAGE_PREFIX}/auth-service:${ASSETFLOW_E2E_IMAGE_REF}
+    asset-service:
+        build: !reset null
+        image: ${ASSETFLOW_E2E_IMAGE_PREFIX}/asset-service:${ASSETFLOW_E2E_IMAGE_REF}
+    worker-service:
+        build: !reset null
+        image: ${ASSETFLOW_E2E_IMAGE_PREFIX}/worker-service:${ASSETFLOW_E2E_IMAGE_REF}
+    gateway:
+        build: !reset null
+        image: ${ASSETFLOW_E2E_IMAGE_PREFIX}/gateway:${ASSETFLOW_E2E_IMAGE_REF}
