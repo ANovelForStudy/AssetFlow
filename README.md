@@ -19,7 +19,15 @@ infrastructure, automated tests, and notes on the trade-offs.
 - [Read two engineering case studies](docs/engineering-cases.md) on access control and transactional audit history.
 - [See test and coverage reports](docs/ci.md) in GitLab.
 
-### Reading map
+## Product demo
+
+[![Watch the 64-second AssetFlow demo](docs/media/assetflow-demo-cover.webp)](docs/media/assetflow-demo.mp4)
+
+An editor uploads a campaign image and opens its generated preview. The
+workspace owner finds it through collection search and reviews the activity
+entry.
+
+## Reading map
 
 - [Identity service](auth-service/README.md): OAuth, sessions, JWT and permission administration.
 - [Asset service](asset-service/README.md): authoritative lifecycle, storage and projections.
