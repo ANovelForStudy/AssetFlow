@@ -4,15 +4,20 @@
 [![Python line coverage](https://gitlab.com/asset-flow/assetflow/badges/develop/coverage.svg)](https://gitlab.com/asset-flow/assetflow/-/pipelines?ref=develop)
 [GitLab project](https://gitlab.com/asset-flow/assetflow)
 
-AssetFlow is a personal and team media catalogue with asynchronous previews and permission-based access. Upload an image or document, track processing, and retrieve the original or its preview from one browser workspace.
+AssetFlow is a media library for teams. Upload files to a shared collection,
+generate previews in the background, and find or download originals according
+to workspace permissions. Owners and administrators can review activity such
+as asset recovery, invitations, and role changes.
 
-This is a **personal engineering project**, built to explore service boundaries, identity, asynchronous delivery and operating a small distributed system. It is intentionally small in product scope and explicit about its limitations. The goal is reviewable engineering decisions and executable failure scenarios, not a claim of production readiness.
+I built AssetFlow as a personal engineering project to practice service
+boundaries, authorization, asynchronous processing, and operating a
+distributed application. The repository includes reproducible local
+infrastructure, automated tests, and notes on the trade-offs.
 
-## Why this project exists
-
-A small team needs a searchable place for reference images and documents, with consistent previews and controlled downloads. AssetFlow provides that core workflow: authenticate, upload, process in the background, inspect the catalogue, download and delete. It avoids tying the HTTP request lifetime to image processing. Technical analysis is exposed by an authorized API for future asset inspectors and validation workflows.
-
-For a code review, useful starting points are the refresh-token replay tests, permission-based UI, SQL outboxes, ownership checks on search results, worker retry handling and MongoDB projection. They demonstrate tradeoffs around consistency and security, including where guarantees stop. Team workspaces now provide shared collections, scoped roles and revocable single-use invitations. Quotas, audit history and operational hardening remain future work.
+- [Run AssetFlow locally](#run-locally) with Docker Compose.
+- [Explore a team workflow](docs/collaboration.md) from invitation to shared collection and activity history.
+- [Read two engineering case studies](docs/engineering-cases.md) on access control and transactional audit history.
+- [See test and coverage reports](docs/ci.md) in GitLab.
 
 ### Reading map
 

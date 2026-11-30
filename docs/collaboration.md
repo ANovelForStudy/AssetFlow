@@ -97,7 +97,7 @@ catalogue workflow. A future larger-scale design can project collection identifi
 while retaining live SQL membership authorization.
 
 Collection-specific ACL exceptions, moving existing personal files into a collection,
-ownership transfer, workspace/collection deletion, audit history and configurable retention are
+ownership transfer, workspace/collection deletion, and configurable retention are
 outside this increment. Collections intentionally inherit workspace access. File
 deletion moves the asset to a 30-day trash. Workspace owners/admins can recover or permanently purge it; see [versions and recovery](versions.md).
 
