@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { canReadActivity } from "~/lib/activity";
+import Activity from "~/components/workspaces/Activity.vue";
 import { canEdit, canManage } from "~/lib/workspaces";
 import NameForm from "~/components/workspaces/NameForm.vue";
 import Members from "~/components/workspaces/Members.vue";
@@ -6,6 +8,14 @@ import Invitations from "~/components/workspaces/Invitations.vue";
 const team = useWorkspaces();
 const session = useSession();
 const route = useRoute();
+const view = ref<"overview" | "activity">("overview");
+const canViewActivity = computed(() =>
+  canReadActivity(team.current.value?.role),
+);
+watch(team.selected, () => (view.value = "overview"));
+watch(canViewActivity, (allowed) => {
+  if (!allowed) view.value = "overview";
+});
 team.selected.value =
   typeof route.query.workspace === "string" ? route.query.workspace : "";
 </script>
@@ -55,7 +65,30 @@ team.selected.value =
     >
       Create your first workspace or ask a teammate for an invitation link.
     </p>
-    <template v-if="team.current.value">
+    <div
+      v-if="canViewActivity"
+      class="flex gap-2"
+      role="group"
+      aria-label="Workspace view"
+    >
+      <button
+        v-for="option in ['overview', 'activity'] as const"
+        :key="option"
+        type="button"
+        :aria-pressed="view === option"
+        class="rounded-xl border px-4 py-2 text-sm capitalize aria-pressed:border-indigo-500 aria-pressed:font-semibold"
+        @click="view = option"
+      >
+        {{ option }}
+      </button>
+    </div>
+    <Activity
+      v-if="team.current.value && canViewActivity && view === 'activity'"
+      :key="team.current.value.id"
+      :workspace-id="team.current.value.id"
+      :members="team.members.data.value ?? []"
+    />
+    <template v-else-if="team.current.value">
       <section class="space-y-4">
         <h2 class="text-xl font-semibold">Collections</h2>
         <NameForm

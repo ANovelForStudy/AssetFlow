@@ -152,3 +152,21 @@ The smoke creates three test accounts and a workspace, exercises editor/viewer
 permissions, search and access revocation, then deletes its uploaded file. Accounts,
 workspace metadata and invitations remain for inspection. Run only against the local
 development deployment. Frontend unit tests cover workspace capability controls.
+
+
+## Workspace activity
+
+Owners and administrators have the workspace-scoped `audit:read` permission.
+Open **Team workspaces**, choose a workspace, then select **Activity** to
+filter by event or actor, including former members from their activity rows.
+
+The journal records collection asset uploads, trash moves, restorations and
+explicit permanent deletions. It also records invitation creation and acceptance,
+member role changes, and member removals. Each row keeps a snapshot of the
+actor and the affected resource. Private assets and invitation tokens are
+outside the journal. Activity starts when the schema is deployed.
+
+`GET /api/assets/workspaces/{workspace_id}/activity` accepts optional
+`actor_id`, `action`, `limit` (1вЂ“100) and `before` query parameters. Use the
+response's `next_cursor` as `before` with the same filters. Server-side
+access checks use current workspace membership on every request.
