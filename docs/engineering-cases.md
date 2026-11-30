@@ -42,3 +42,21 @@ workspace's history or reuse one of its pagination cursors.
 
 [Activity design and API](collaboration.md#workspace-activity) ·
 [PostgreSQL transaction tests](../asset-service/tests/integration/test_activity.py)
+
+
+## Record the product demo
+
+Run the application on port 8080, install the frontend dependencies and the
+Playwright Chromium headless shell, and make FFmpeg available on PATH.
+Run the command from the repository root.
+
+```powershell
+node utilites/record-demo.mjs
+```
+
+The recorder creates separate local editor and owner accounts and a demo
+workspace. It uses generated artwork and records only the collection,
+asset details, search, and activity views. The clips and assembled MP4 are
+written to `.local/demo`. Pass another directory as the first argument to
+keep multiple takes. With existing clips, `--export <directory>` rebuilds the
+MP4 without opening a browser.
