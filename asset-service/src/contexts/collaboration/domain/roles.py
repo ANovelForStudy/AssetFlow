@@ -15,7 +15,12 @@ class Role(StrEnum):
         if self in {Role.OWNER, Role.ADMIN, Role.EDITOR}:
             allowed.update({"assets:upload", "assets:delete", "collections:create"})
         if self in {Role.OWNER, Role.ADMIN}:
-            allowed.update({"members:manage", "assets:restore", "assets:purge"})
+            allowed.update({
+                "members:manage",
+                "assets:restore",
+                "assets:purge",
+                "audit:read",
+            })
         if permission not in allowed:
             raise PermissionError("Workspace permission denied")
 

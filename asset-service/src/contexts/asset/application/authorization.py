@@ -4,6 +4,7 @@ from typing import Protocol
 from uuid import UUID
 
 from src.contexts.asset.application.access import Actor
+from src.contexts.asset.application.activity import AssetAction
 from src.contexts.asset.domain.entities import Asset
 
 
@@ -22,4 +23,10 @@ class AssetAuthorization(Protocol):
 
     async def bind(self, actor: Actor, asset_id: UUID, collection_id: UUID) -> None:
         """Stage collection ownership within the asset upload transaction."""
+        ...
+
+    async def record_asset_activity(
+        self, actor: Actor, asset: Asset, action: AssetAction
+    ) -> None:
+        """Stage a workspace entry in the asset transaction, if applicable."""
         ...

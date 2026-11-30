@@ -1,5 +1,8 @@
 """Composition of collaboration HTTP endpoints."""
 
+from src.contexts.collaboration.presentation.activity.listing.endpoint import (
+    activity_listing,
+)
 from src.contexts.collaboration.presentation.collections.assets.endpoint import (
     collection_assets,
 )
@@ -31,6 +34,7 @@ from src.contexts.collaboration.presentation.members.listing.endpoint import (
 )
 
 ROUTES = [
+    activity_listing,
     collection_assets,
     listing,
     creation,

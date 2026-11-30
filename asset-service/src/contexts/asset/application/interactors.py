@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from src.contexts.asset.application.access import Actor
+from src.contexts.asset.application.activity import AssetAction
 from src.contexts.asset.application.analysis import Analysis
 from src.contexts.asset.application.authorization import AssetAuthorization
 from src.contexts.asset.application.contracts import (
@@ -88,6 +89,9 @@ class RegisterAssetInteractor:
             if command.actor is None:
                 raise PermissionError("Collection upload requires an actor")
             await self._authorization.bind(command.actor, asset.id, command.collection_id)
+            await self._authorization.record_asset_activity(
+                command.actor, asset, AssetAction.UPLOADED
+            )
         await self._task_publisher.publish(
             asset_id=asset.id,
             object_key=asset.object_key.value,

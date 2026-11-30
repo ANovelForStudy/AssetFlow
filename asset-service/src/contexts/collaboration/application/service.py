@@ -6,7 +6,14 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from src.contexts.asset.application.access import Actor
+from src.contexts.asset.application.activity import AssetAction
 from src.contexts.asset.domain.entities import Asset
+from src.contexts.collaboration.application.activity import (
+    MAX_ACTIVITY_PAGE_SIZE,
+    ActivityPage,
+    ActivityQuery,
+    ActivitySubject,
+)
 from src.contexts.collaboration.application.contracts import (
     CollaborationRepository,
     Collection,
@@ -14,6 +21,7 @@ from src.contexts.collaboration.application.contracts import (
     Member,
     Workspace,
 )
+from src.contexts.collaboration.domain.activity import Action, Activity
 from src.contexts.collaboration.domain.roles import Role, require_assignment
 
 MAX_NAME_LENGTH = 100
@@ -76,7 +84,15 @@ class Collaboration:
         if target is None:
             raise ValueError("Use an invitation to add a member")
         require_assignment(role, target, desired)
+        if target == desired:
+            return
         await self._repository.assign(workspace_id, user_id, desired)
+        await self._record(
+            actor,
+            workspace_id,
+            Action.MEMBER_REMOVED if desired is None else Action.MEMBER_ROLE_CHANGED,
+            ActivitySubject(user_id, previous_role=target, new_role=desired),
+        )
         await self._repository.commit()
 
     async def invite(self, actor: Actor, workspace_id: UUID, desired: Role) -> str:
@@ -91,6 +107,12 @@ class Collaboration:
             consumed=False,
         )
         await self._repository.invite(invitation, self._digest(token))
+        await self._record(
+            actor,
+            workspace_id,
+            Action.INVITATION_CREATED,
+            ActivitySubject(invitation.id, new_role=desired),
+        )
         await self._repository.commit()
         return token
 
@@ -124,6 +146,12 @@ class Collaboration:
             invitation.workspace_id, actor.id, invitation.role, actor.display_name
         )
         await self._repository.consume(invitation.id, invitation.workspace_id)
+        await self._record(
+            actor,
+            invitation.workspace_id,
+            Action.INVITATION_ACCEPTED,
+            ActivitySubject(invitation.id, new_role=invitation.role),
+        )
         await self._repository.commit()
         return invitation.workspace_id
 
@@ -152,6 +180,58 @@ class Collaboration:
     async def bind(self, actor: Actor, asset_id: UUID, collection_id: UUID) -> None:
         await self.require_collection(actor, collection_id)
         await self._repository.bind(asset_id, collection_id)
+
+    async def activity(
+        self, actor: Actor, workspace_id: UUID, query: ActivityQuery
+    ) -> ActivityPage:
+        """Read a bounded page after authorizing against live workspace membership."""
+        role = await self.require_role(actor, workspace_id)
+        role.require("audit:read")
+        if not 1 <= query.limit <= MAX_ACTIVITY_PAGE_SIZE:
+            raise ValueError("Invalid activity page size")
+        entries = await self._repository.activity(workspace_id, query)
+        page = entries[: query.limit]
+        cursor = page[-1].id if len(entries) > query.limit else None
+        return ActivityPage(page, cursor)
+
+    async def record_asset_activity(
+        self, actor: Actor, asset: Asset, action: AssetAction
+    ) -> None:
+        """Append a collection asset change before the caller commits its transaction."""
+        collection_id = await self._repository.asset_collection(asset.id)
+        if collection_id is None:
+            return
+        collection = await self._repository.collection(collection_id)
+        if collection is None:
+            raise ValueError("Collection unavailable")
+        await self._record(
+            actor,
+            collection.workspace_id,
+            Action(action.value),
+            ActivitySubject(asset.id, label=asset.original_filename.value),
+        )
+
+    async def _record(
+        self,
+        actor: Actor,
+        workspace_id: UUID,
+        action: Action,
+        subject: ActivitySubject,
+    ) -> None:
+        await self._repository.append_activity(
+            Activity(
+                id=uuid4(),
+                workspace_id=workspace_id,
+                occurred_at=datetime.now(UTC),
+                actor_id=actor.id,
+                actor_name=actor.display_name,
+                action=action,
+                resource_id=subject.id,
+                resource_label=subject.label,
+                previous_role=subject.previous_role,
+                new_role=subject.new_role,
+            )
+        )
 
     @staticmethod
     def _digest(token: str) -> str:

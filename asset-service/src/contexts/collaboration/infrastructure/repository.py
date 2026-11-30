@@ -7,13 +7,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contexts.asset.infrastructure.persistence import AssetModel
+from src.contexts.collaboration.application.activity import ActivityQuery
 from src.contexts.collaboration.application.contracts import (
     Collection,
     Invitation,
     Member,
     Workspace,
 )
+from src.contexts.collaboration.domain.activity import Activity
 from src.contexts.collaboration.domain.roles import Role
+from src.contexts.collaboration.infrastructure.activity.repository import SQLActivity
 from src.contexts.collaboration.infrastructure.models import (
     BindingRecord,
     CollectionRecord,
@@ -26,6 +29,7 @@ from src.contexts.collaboration.infrastructure.models import (
 class SQLCollaboration:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+        self._activity = SQLActivity(session)
 
     async def lock(self, workspace_id: UUID) -> None:
         await self._session.scalar(
@@ -178,6 +182,12 @@ class SQLCollaboration:
             )
             .values(consumed=True)
         )
+
+    async def append_activity(self, entry: Activity) -> None:
+        self._activity.append(entry)
+
+    async def activity(self, workspace_id: UUID, query: ActivityQuery) -> list[Activity]:
+        return await self._activity.page(workspace_id, query)
 
     async def commit(self) -> None:
         await self._session.commit()

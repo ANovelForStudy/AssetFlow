@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from src.contexts.asset.application.access import Actor
+from src.contexts.asset.application.activity import AssetAction
 from src.contexts.asset.application.authorization import AssetAuthorization
 from src.contexts.asset.application.contracts import (
     AssetRepository,
@@ -51,10 +52,14 @@ class Trash:
         """Restore all revisions before their retention deadline."""
         asset = await self._get(actor, asset_id, "assets:restore")
         asset.restore(datetime.now(UTC))
+        await self._authorization.record_asset_activity(
+            actor, asset, AssetAction.RESTORED
+        )
         await self._repository.update(asset)
 
     async def purge(self, actor: Actor, asset_id: UUID) -> None:
         """Atomically remove metadata and schedule cleanup of every retained revision."""
         asset = await self._get(actor, asset_id, "assets:purge")
+        await self._authorization.record_asset_activity(actor, asset, AssetAction.PURGED)
         await self._repository.remove(asset)
         await self._publisher.cleanup(asset)
