@@ -25,7 +25,11 @@ def test_http_trace_excludes_credentials_and_query_strings(
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     tracer = provider.get_tracer("test")
-    monkeypatch.setattr(trace, "get_tracer", lambda _name: tracer)
+
+    def get_test_tracer(_name: str) -> trace.Tracer:
+        return tracer
+
+    monkeypatch.setattr(trace, "get_tracer", get_test_tracer)
     app = FastAPI()
     app.add_middleware(TelemetryMiddleware)
 

@@ -35,9 +35,20 @@ dev = [
     "pytest-timeout>=2.4.0",
     "import-linter>=2.17",
     "allure-pytest>=2.16.2",
+    "pyrefly>=1.5.0",
+    "bandit>=1.9.4",
 ]
 mutation = [
     "mutmut>=3.9.0 ; sys_platform == 'linux'",
+]
+gateway-e2e = [
+    "allure-pytest>=2.16.2",
+    "cryptography>=50.0.2",
+    "httpx>=0.28.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.1",
+    "pytest-timeout>=2.4.0",
+    "testcontainers>=4.15.0",
 ]
 
 [tool.pytest.ini_options]
@@ -108,6 +119,7 @@ forbidden_modules = [
 
 [tool.coverage.run]
 branch = true
+relative_files = true
 source = ["src"]
 
 [tool.coverage.report]

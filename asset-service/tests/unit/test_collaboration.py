@@ -177,7 +177,8 @@ async def test_collection_search_filters_before_pagination_and_rechecks_sql() ->
     repository.role.return_value = Role.VIEWER
     repository.identifiers.return_value = [allowed]
     search.find_allowed.return_value = [allowed, unexpected]
-    assets.list_collection.return_value = []
+    authorised_assets: list[Asset] = []
+    assets.list_collection.return_value = authorised_assets
     catalog = CollectionCatalog(Collaboration(repository), repository, assets, search)
 
     result = await catalog.execute(

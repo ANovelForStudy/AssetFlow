@@ -3,7 +3,7 @@
 from collections.abc import Hashable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import override
+from typing import cast, override
 
 from src.shared.domain.error import DomainError, InconsistentTimeError
 
@@ -42,7 +42,8 @@ class Entity[EntityId: Hashable]:
         """Compare entities by identity when they have the same concrete type."""
         if not isinstance(other, Entity) or type(self) is not type(other):
             return NotImplemented
-        return self.id == other.id
+        other_id = cast("Hashable", other.id)
+        return self.id == other_id
 
     @override
     def __hash__(self) -> int:

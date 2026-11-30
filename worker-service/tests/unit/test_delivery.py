@@ -53,7 +53,11 @@ async def test_worker_preserves_incoming_trace_in_processing_thread(
 ) -> None:
     provider = TracerProvider()
     tracer = provider.get_tracer("test")
-    monkeypatch.setattr(trace, "get_tracer", lambda _name: tracer)
+
+    def get_test_tracer(_name: str) -> trace.Tracer:
+        return tracer
+
+    monkeypatch.setattr(trace, "get_tracer", get_test_tracer)
     with tracer.start_as_current_span("upload") as parent:
         headers = carrier()
         expected_trace = parent.get_span_context().trace_id

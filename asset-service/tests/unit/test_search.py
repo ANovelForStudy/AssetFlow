@@ -1,5 +1,6 @@
 """Search never trusts projected identifiers as an authorization decision."""
 
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -8,6 +9,9 @@ import pytest
 
 from src.contexts.asset.application.access import Actor
 from src.contexts.asset.application.search import SearchAssets
+
+if TYPE_CHECKING:
+    from src.contexts.asset.domain.entities import Asset
 
 pytestmark = [
     allure.epic("Asset Library"),
@@ -23,7 +27,8 @@ async def test_search_rechecks_results_against_owner_in_database() -> None:
     repository = AsyncMock()
     search.find_allowed.return_value = identifiers
     repository.private_identifiers.return_value = identifiers
-    repository.list_by_ids.return_value = []
+    authorised_assets: list[Asset] = []
+    repository.list_by_ids.return_value = authorised_assets
 
     result = await SearchAssets(search, repository).execute(actor, "invoice", 10, 0)
 
@@ -35,7 +40,7 @@ async def test_search_rechecks_results_against_owner_in_database() -> None:
 @pytest.mark.asyncio
 async def test_unfiltered_library_does_not_require_search_engine() -> None:
     search, repository = AsyncMock(), AsyncMock()
-    repository.list_by_owner.return_value = []
+    repository.list_by_owner.return_value = ()
     actor = Actor(uuid4(), frozenset({"assets:read"}))
 
     await SearchAssets(search, repository).execute(actor, "", 10, 0)
