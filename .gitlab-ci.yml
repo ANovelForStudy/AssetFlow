@@ -104,13 +104,6 @@ test:unit:frontend:
   stage: unit
   image: oven/bun:1.4.4
   dependencies: []
-  cache:
-    key:
-      prefix: bun
-      files: [frontend/bun.lock]
-    paths: [.cache/bun/]
-  variables:
-    BUN_INSTALL_CACHE_DIR: $CI_PROJECT_DIR/.cache/bun
   script:
     - cd frontend
     - bun install --frozen-lockfile
