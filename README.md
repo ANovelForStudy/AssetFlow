@@ -317,3 +317,7 @@ These are roadmap items, not implemented features. Infrastructure image tags and
 ### Versioned content and recovery
 
 Asset cards keep stable URLs while their originals evolve. Each revision retains its uploader, timestamp, processing outcome, preview and technical analysis. Upload a revision from an asset card, select a ready revision as current, or recover a deleted history from **Trash**. Shared collection recovery is restricted to workspace owners/admins. [Read the lifecycle design and API reference](docs/versions.md).
+
+## License
+
+AssetFlow source code is licensed under the [Mozilla Public License 2.0](LICENSE). Copyright © 2026 Roman Likhachev. See [NOTICE](NOTICE). Third-party dependencies are distributed under their respective licenses.
