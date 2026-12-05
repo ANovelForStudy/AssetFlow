@@ -16,15 +16,40 @@ This guide applies to `auth-service/`. The FastAPI service owns accounts, creden
 - Preserve the system role definitions, the guard against self-role changes and the last-admin check. Keep role assignments serialized where the last-admin invariant is enforced. Federated identities are keyed by provider and subject, and matching email alone must never link an existing account.
 - Keep passwords, tokens, auth codes, cookies and signing material out of logs and committed fixtures. Use the [local bootstrap instructions](README.md) for test credentials and explicit administrator provisioning.
 
-## Checks
+## Security and persistence review
 
-Run from this directory with Python 3.13 and uv.
+- Keep Argon2 password hashing and the existing credential verification
+  boundary. Review all login or registration changes for rate-limit behavior,
+  predictable public errors, and leakage through logs or telemetry.
+- For OAuth and federation changes, validate the registered client and redirect
+  URI, one-time code redemption, PKCE, and the provider state/nonce rules as
+  applicable. Preserve open redirect restrictions and the distinction between
+  local grants and external identities. Verify cookie lifecycle and logout
+  alongside frontend session restoration when cookie behavior changes.
+- Treat refresh rotation and replay-triggered family revocation as storage
+  invariants. Exercise concurrent redemption and repeated use against real
+  PostgreSQL when changing grant persistence or transaction boundaries.
+- For authorization changes, cover a permitted request, a denied request, and
+  the effect of revocation or role changes on an already issued session. Review
+  the last-admin invariant with real concurrent database transactions if
+  changing its locking or query.
+- Pair model changes with a forward Alembic revision. Verify upgrades against
+  a disposable PostgreSQL database and keep system role bootstrap repeatable.
+  Use the local provisioning flow for demo and administrator accounts.
+
+## Service validation
+
+Follow the [repository checks](../AGENTS.md#required-checks) with
+`-Service auth-service` and include `alembic` in Ruff lint and format targets.
+Use `tests/unit/test_access_tokens.py` and `tests/unit/test_login_workflow.py`
+for token and login behavior. Look under `tests/unit/contexts/` for PKCE,
+RBAC and password hashing. Run the relevant real persistence scenarios when
+changing grants, token rotation, role administration, or migrations.
 
 ```powershell
-uv sync --locked
-uv run pytest tests/unit -q
-uv run lint-imports
-pwsh -NoProfile -File ../utilites/check.ps1 -Service auth-service
+$env:RUN_CONTAINER_TESTS = '1'
+uv run pytest tests/integration/test_grants.py -q
 ```
 
-For grant redemption, refresh rotation or role persistence changes, start Docker and run `$env:RUN_CONTAINER_TESTS = '1'` followed by `uv run pytest tests/integration -q`. See [CI checks](../docs/ci.md) and the [Compose quick start](../README.md#run-locally) for cross-service validation.
+Coordinate consumer verification through the [CI guide](../docs/ci.md) and
+[Compose quick start](../README.md#run-locally).
