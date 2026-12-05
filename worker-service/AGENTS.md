@@ -15,15 +15,40 @@ This guide applies to `worker-service/`. The Python process consumes RabbitMQ me
 - Maintain compatibility with queued v1 messages. Missing `operation` means `process`, and missing `version_id` falls back to `asset_id` for deterministic `previews/<revision-id>/thumbnail.webp` keys. A delete removes the original and that revision's preview. When a ready callback returns `404`, remove the generated preview to handle a race with purge.
 - Keep callback status, revision identity and typed analysis aligned with the asset-service internal controller and its outbox publisher. Use `X-Worker-Token` for the callback. Deploy compatible workers before enabling new producer behavior. Image analysis describes the stored original and preview generation applies EXIF orientation. Technical analysis contains counts and properties rather than file contents.
 
-## Checks
+## Delivery and processing review
 
-Run from this directory with Python 3.13 and uv.
+- In delivery changes, reason separately about validation failure,
+  dependency failure, callback failure, and failure to confirm a retry
+  publish. Check the exact order of publish, confirmation, and acknowledgement
+  and preserve a retriable original delivery if publication fails.
+- Test duplicate delivery and partial cleanup when touching storage or
+  callback ordering. Keep object keys deterministic per revision. Preserve
+  the callback and storage behavior when purge wins a race with processing.
+  Keep processing retry budgets and durable delete retry behavior distinct.
+- Validate message compatibility at both producer and consumer. Use typed DTOs
+  for wire payloads and preserve legacy fallback semantics. Keep callback
+  timeouts, authentication, and status classification explicit.
+- For preview and analysis changes, cover EXIF orientation, supported content
+  types, malformed content, and the distinction between the original's
+  properties and the preview output. Keep blocking work off the event loop
+  and preserve trace context when crossing a processing thread or retry.
+
+## Service validation
+
+Follow the [repository checks](../AGENTS.md#required-checks) with
+`-Service worker-service`. Use `tests/unit/test_delivery.py` and
+`tests/unit/test_cleanup.py` for broker and cleanup behavior. Use
+`tests/unit/test_image_preview.py` and `tests/unit/test_analysis.py` for
+changes to content handling. Assert externally visible calls and ordering in
+delivery tests, including failures before acknowledgement.
+
+For changes to message routing, callback contracts, or stored previews,
+start the Compose stack and exercise the actual upload-to-preview workflow
+from the repository root.
 
 ```powershell
-uv sync --locked
-uv run pytest tests/unit -q
-uv run lint-imports
-pwsh -NoProfile -File ../utilites/check.ps1 -Service worker-service
+uv run --project auth-service python utilites/smoke.py
 ```
 
-For delivery changes, start with `tests/unit/test_delivery.py` and `tests/unit/test_cleanup.py`. For image or analysis changes, use `test_image_preview.py` and `test_analysis.py` in the same directory. Validate producer or callback changes through the live Compose pipeline with `utilites/smoke.py` from the repository root. See the [worker README](README.md) and [revision rollout order](../docs/versions.md).
+See the [worker README](README.md) and
+[revision rollout order](../docs/versions.md).
