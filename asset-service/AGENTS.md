@@ -15,15 +15,49 @@ This guide applies to `asset-service/`. The Litestar service owns the asset life
 - Preserve immutable originals and per-revision processing identity. Moving an asset to trash keeps its revisions recoverable. Purge and retention expiry stage cleanup for every revision. An authenticated callback to `/internal/assets/{id}/processing-result` may finish work in trash and must never recreate a purged asset.
 - Coordinate payload changes across `src/contexts/asset/infrastructure/outbox/publisher.py`, the internal controller and `../worker-service/`. Preserve pending v1 messages and the `version_id` fallback to `asset_id` for the first revision. Deploy revision-aware workers before enabling revision uploads. Check frontend callers and both Nginx configurations when changing public routes.
 
-## Checks
+## Authorization, consistency, and migrations
 
-Run from this directory with Python 3.13 and uv.
+- Test personal ownership and shared workspace roles independently. Where
+  results cross search, storage, metadata, preview, or historical revision
+  boundaries, authorize the exact resource before returning bytes or
+  information. Test access after membership revocation and with stale
+  projection hits. Treat JWT role claims as insufficient for workspace access.
+- Require workspace-local `audit:read` for activity. Use the shared SQL
+  transaction for journal entries and the action they describe. Keep private
+  assets and invitation secrets outside the workspace journal. Verify
+  actor/action filters, cursor scope, and rollback when changing that feed.
+- Preserve recovery of the complete version history until purge or retention
+  expiry. For concurrent version and lifecycle changes, check existing row
+  locks and commit points. Treat S3 writes outside PostgreSQL as separate
+  operations and verify failure handling around the SQL transaction.
+- Add a forward Alembic revision for persistent schema changes and verify
+  upgrades from the previous schema against disposable PostgreSQL. Preserve
+  projection and outbox rows for already committed actions across upgrades.
+- For internal callbacks, check the worker authorization boundary and the
+  response to older and repeated results. When changing the wire contract,
+  update both sides together and test valid legacy messages.
+
+## Service validation
+
+Follow the [repository checks](../AGENTS.md#required-checks) with
+`-Service asset-service` and include `alembic` in Ruff lint and format targets.
+Cover policy and lifecycle changes with the existing access, version, search,
+collaboration, and activity unit suites. Use real persistence tests to verify
+SQL authorization, locking, outbox intents, projection retries, and rollback.
 
 ```powershell
-uv sync --locked
-uv run pytest tests/unit -q
-uv run lint-imports
-pwsh -NoProfile -File ../utilites/check.ps1 -Service asset-service
+$env:RUN_CONTAINER_TESTS = '1'
+uv run pytest tests/integration -q
 ```
 
-For transaction, access or projection changes, start Docker and run `$env:RUN_CONTAINER_TESTS = '1'` followed by `uv run pytest tests/integration -q`. Gateway tests in `tests/e2e/` use a disposable Compose stack and require `RUN_E2E_TESTS=1`. See the [CI guide](../docs/ci.md), [workspace rules](../docs/collaboration.md) and [revision lifecycle](../docs/versions.md).
+For gateway, producer/consumer, or login-to-asset changes, use the disposable
+Compose suite below. Add `RUN_BROWSER_TESTS=1` for the browser scenario or
+`RUN_STRESS_TESTS=1` for the bounded load scenario when relevant.
+
+```powershell
+$env:RUN_E2E_TESTS = '1'
+uv run pytest tests/e2e -q
+```
+
+See the [CI guide](../docs/ci.md), [workspace rules](../docs/collaboration.md)
+and [revision lifecycle](../docs/versions.md).
